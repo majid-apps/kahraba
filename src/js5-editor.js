@@ -1,6 +1,6 @@
 /* ---------- محرّر الفواتير (بيع، صرف، مرتجع، شراء، جرد...) ---------- */
 function newEd(k,o={}){
-  const ed={k,id:null,no:null,doc:null,d:tstr(),lv:o.lv||'r',pid:o.pid||null,jid:o.jid||null,L:[],disc:0,paid:null,pm:'cash',note:o.note||'',ref:o.ref||null,q:'',sel:0,cat:''};
+  const ed={k,id:null,no:null,doc:null,d:tstr(),lv:o.lv||'r',pid:o.pid||null,jid:o.jid||null,L:[],disc:0,paid:null,pm:'cash',note:o.note||'',ref:o.ref||null,rq:null,q:'',sel:0,cat:''};
   if(KINDS[k].job){ed.lv='j';ed.paid=0;if(ed.jid&&M.jobs[ed.jid])ed.pid=M.jobs[ed.jid].pid}
   else if(ed.pid&&['sale','quote','sret'].includes(k)&&!o.lv){const p=M.parties[ed.pid];if(p)ed.lv=p.lv||(p.ty==='w'?'j':ed.lv)}
   if(k==='wret'&&ed.jid)fillWret(ed);
@@ -125,7 +125,7 @@ async function edSave(){const ed=ui.ed,K=KINDS[ed.k];
   const old=ed.id&&M.tx[ed.id];
   const t={id:ed.id||uid(),k:ed.k,no:old?old.no:(M.max[ed.k]||0)+1,d:(ed.d||tstr()).slice(0,16),doc:old?old.doc:pickDoc(),pid:ed.pid||null,jid:ed.jid||null,lv:ed.lv||null,
     L:L.map(l=>({i:l.i||null,n:String(l.n||'').trim(),u:l.u||'',f:num(l.f)||1,q:r3(num(l.q)),p:r2(num(l.p)),c:r2(num(l.c))})),
-    disc:r2(c.disc),tot:c.tot,paid:r2(paid),pm:K.pay?ed.pm:null,note:String(ed.note||'').trim(),ref:ed.ref||null,void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
+    disc:r2(c.disc),tot:c.tot,paid:r2(paid),pm:K.pay?ed.pm:null,note:String(ed.note||'').trim(),ref:ed.ref||null,rq:ed.rq||(old&&old.rq)||null,void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
   const ops=[['days',t.id,t,t.doc]];
   if(t.k==='buy'&&M.set.upcost!==false)for(const l of t.L){const it=l.i&&M.items[l.i];if(it){const pc=l.p/(num(l.f)||1);if(Math.abs(costOf(it)-pc)>0.009)ops.push(['cat',it.id,{...it,cost:it.usd?r2(pc/(rate()||1)):r2(pc),at:Date.now()}])}}
   ui.ed=null;clearDraft();putMany(ops);

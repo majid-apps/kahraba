@@ -36,7 +36,7 @@ V.home=()=>{const td=dstr(),a=agg(td,td);
   <div class="sell2">
    <button type="button" class="gold" data-act="new" data-k="sale" data-lv="r">${QI.cart}<span><b>بيع مفرق</b><small>بالقطعة للزبون</small></span></button>
    <button type="button" class="gold alt" data-act="new" data-k="sale" data-lv="w">${QI.box}<span><b>بيع جملة</b><small>بأسعار الجملة</small></span></button></div>
-  <div class="tiles">
+  <div class="acts">
    <button type="button" data-act="new" data-k="issue">${QI.out}<span>صرف لورشة</span></button>
    <button type="button" data-act="new" data-k="wret">${QI.back}<span>زوائد ورشة</span></button>
    <button type="button" data-act="new" data-k="sret">${QI.undo}<span>مرتجع بيع</span></button>
@@ -197,4 +197,6 @@ V.reports=()=>{const f=ui.f.rep||(ui.f.rep={p:'month',from:dstr(),to:dstr()});co
   <div class="two sec"><section><h2>أكبر الديون لنا</h2>${debt.length?`<div class="list">${debt.map(pli).join('')}</div>`:'<div class="empty">لا ديون</div>'}</section>
    <section><h2>ما علينا للآخرين</h2>${cred.length?`<div class="list">${cred.map(pli).join('')}</div>`:'<div class="empty">لا شيء</div>'}</section></div>`};
 
-V.more=()=>`${banner()}<div class="head"><h1>المزيد</h1></div><div class="tiles">${[['people','الحسابات','الزبائن والورشات والموردون'],['buy','المشتريات','فواتير الشراء والمرتجعات'],['docs','الفواتير','سجل كل الفواتير والسندات'],['cash','الصندوق','المصاريف والقبض وإقفال اليوم'],['orders','الطلبيات','النواقص وعروض الأسعار'],['reports','التقارير','الأرباح والمبيعات والديون'],['settings','الإعدادات','بيانات المحل والنسخ الاحتياطي']].map(([v,t,d])=>`<a class="tile" href="#${v}">${navIcon(v)}<b>${t}</b><small class="mute">${d}</small></a>`).join('')}</div>`;
+V.more=()=>`${banner()}<div class="head"><h1>المزيد</h1></div><div class="tiles">${[['people','الحسابات','الزبائن والورشات والموردون'],['buy','المشتريات','فواتير الشراء والمرتجعات'],['docs','الفواتير','سجل كل الفواتير والسندات'],['cash','الصندوق','المصاريف والقبض وإقفال اليوم'],['orders','الطلبيات','النواقص وعروض الأسعار'],['reports','التقارير','الأرباح والمبيعات والديون'],['settings','الإعدادات','بيانات المحل والنسخ الاحتياطي']].map(([v,t,d])=>`<a class="tile" href="#${v}">${navIcon(v)}<b>${t}</b><small class="mute">${d}</small></a>`).join('')}</div>
+  <section class="sec panel"><h2>طلبات المواد من الورشات</h2><p class="mute" style="margin:6px 0 10px">أرسل للورشة رابط الطلب: تكتب المواد وترسلها لك على واتساب، فتفتح الرابط هنا ويتحول إلى عرض سعر تراجعه وتعيده لها مسعّراً.</p>
+   <div class="row"><button type="button" class="btn pri" data-act="shareOrderLink">إرسال رابط الطلب لورشة</button><a class="btn" href="#order">تجربة صفحة الطلب</a></div></section>`;

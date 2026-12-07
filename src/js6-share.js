@@ -39,12 +39,12 @@ function txText(t){const K=KINDS[t.k],p=M.parties[t.pid],j=M.jobs[t.jid];const o
 function showTx(id){const t=M.tx[id];if(!t)return;const K=KINDS[t.k],p=M.parties[t.pid],j=M.jobs[t.jid],sid=esc(id);
   ui.share={name:`${K.t}-${t.no}`,title:`${K.t} ${t.no}`,text:txText(t),inner:txInner(t)};
   const phones=[];if(p&&p.ph)phones.push(['',p.ph]);if(j&&j.ph&&j.ph!==(p&&p.ph))phones.push([' لصاحب المشروع',j.ph]);
-  modal(`${K.t} #${t.no}${t.void?' (ملغاة)':''}`,`<div class="rcpt">${txInner(t).replace(/<h1>.*?<\/h1>/,'').replace(/<div class="c m">.*?<\/div><hr>/,'')}</div>
+  modal(`${K.t} #${t.no}${t.void?' (ملغاة)':''}`,`<div class="rcpt">${txInner(t).replace(/<div class="c"><svg.*?<\/svg><\/div>/,'').replace(/<h1>.*?<\/h1>/,'').replace(/<div class="c m">.*?<\/div><hr>/,'')}</div>
   <div class="row" style="margin-top:12px">${phones.length?phones.map(([l,ph])=>waLink(ph,ui.share.text,'واتساب'+l)).join(''):waLink('',ui.share.text,'واتساب')}
    <button type="button" class="btn" data-act="copyText">نسخ</button><button type="button" class="btn" data-act="printIt">طباعة / حفظ</button>
    ${!t.void?`<button type="button" class="btn" data-act="${K.lines?'editTx':'editV'}" data-id="${sid}">تعديل</button>`:''}
    ${t.k==='sale'&&!t.void?`<button type="button" class="btn" data-act="retTx" data-id="${sid}">مرتجع منها</button>`:''}
-   ${t.k==='quote'&&!t.void?`<button type="button" class="btn pri" data-act="convQ" data-k="sale" data-id="${sid}">تحويل لفاتورة بيع</button><button type="button" class="btn" data-act="convQ" data-k="issue" data-id="${sid}">صرف لورشة</button>`:''}
+   ${t.k==='quote'&&!t.void?`<button type="button" class="btn pri" data-act="sendQ" data-id="${sid}">إرسال التسعير للورشة برابط</button>`:''}${t.k==='quote'&&!t.void?`<button type="button" class="btn" data-act="convQ" data-k="sale" data-id="${sid}">تحويل لفاتورة بيع</button><button type="button" class="btn" data-act="convQ" data-k="issue" data-id="${sid}">صرف لورشة</button>`:''}
    ${t.k==='po'&&!t.void?`<button type="button" class="btn pri" data-act="convQ" data-k="buy" data-id="${sid}">وصلت البضاعة: فاتورة شراء</button>`:''}
    ${t.void?`<button type="button" class="btn" data-act="unvoid" data-id="${sid}">استعادة</button>`:`<button type="button" class="btn bad" data-act="voidTx" data-id="${sid}">إلغاء ${K.lines?'الفاتورة':'السند'}</button>`}</div>
   ${t.ed?`<p class="mute" style="font-size:13px">عُدّلت بعد إنشائها.</p>`:''}`)}

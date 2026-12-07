@@ -1,5 +1,5 @@
 /* ---------- الأحداث ---------- */
-const ACT={
+const ACT={...REQ_ACT,
   new:a=>openEd(a.dataset.k,{lv:a.dataset.lv,pid:a.dataset.pid,jid:a.dataset.job}),
   vch:a=>voucher(a.dataset.k,{pid:a.dataset.pid,jid:a.dataset.job,pm:a.dataset.pm,dir:a.dataset.dir}),
   tx:a=>showTx(a.dataset.id),
@@ -64,10 +64,10 @@ const ACT={
   copyDead:()=>copy(JSON.stringify(S.dead)),
   deskInstall:async()=>{const d=await CAP.desk;try{await d.install.request()}catch(e){toast('تعذّر التثبيت','bad')}}
 };
-const KEEP=new Set(['copyText','printIt','qp','qm','ldel','unit','add','edcat','pfull','pnone']);
+const KEEP=new Set(['rqAdd','copyText','printIt','qp','qm','ldel','unit','add','edcat','pfull','pnone']);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const f=ACT[a.dataset.act];if(!f)return;e.preventDefault();
   const mb=a.closest('.mback');if(mb&&!KEEP.has(a.dataset.act))mb.close();f(a,e)});
-const IN={
+const IN={...REQ_IN,
   edq:el=>{ui.ed.q=el.value;ui.ed.sel=0;$('#ed-res').innerHTML=resHtml()},
   q:el=>{const i=+el.dataset.i;ui.ed.L[i].q=num(el.value);updLine(i);updTots()},
   p:el=>{const i=+el.dataset.i,l=ui.ed.L[i];l.p=num(el.value);l.man=1;updLine(i);updTots()},
@@ -100,15 +100,16 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Enter'&&e.target.matches&&e.target.matches('.ln input')){e.preventDefault();const q=$('#ed-q');q&&q.focus()}});
 
 /* ---------- التنقل والعرض ---------- */
-const VIEWS=['home','sell','jobs','items','people','buy','docs','cash','orders','reports','settings','more'];
+const VIEWS=['order','reply','home','sell','jobs','items','people','buy','docs','cash','orders','reports','settings','more'];
 const NARROW=['home','sell','jobs','items'];
 function go(v,keep){ui.keep=!!keep;if(location.hash.slice(1)===v)route();else location.hash=v}
-function route(){let h=location.hash.slice(1)||'home';if(!VIEWS.includes(h))h='home';
+function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}if(!VIEWS.includes(h))h='home';
   if(!ui.keep&&h!==ui.view){ui.job=null;ui.party=null}ui.keep=false;
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
   $('#shop').textContent=M.set.name||DEF.name;document.title=M.set.name||DEF.name;
+  document.body.classList.toggle('solo',ui.view==='order'||ui.view==='reply');
   for(const a of $$('#nav a'))a.classList.toggle('on',a.dataset.v===ui.view||(a.dataset.v==='more'&&!NARROW.includes(ui.view)));
   if(S.mode==='loading'||(S.mode==='cloud'&&S.loaded.size<COLS.length&&!S.slow)){m.innerHTML='<p class="mute" style="padding:40px 0;text-align:center">جارٍ تحميل بيانات المحل…</p>';return}
   if(ui.view==='sell'&&!ui.ed)ui.ed=newEd('sale');
