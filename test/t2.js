@@ -26,8 +26,8 @@ console.log('days docs:',days,'tx count:',Object.keys(st[days[0]].t).length);
 console.log('parties in ppl/b0:',Object.keys(st['ppl/b0']||{}).length?Object.keys(st['ppl/b0'].p):null);
 await p.goto('file://'+D+'out/index.html#people');await p.waitForTimeout(400);console.log('people list:',await p.textContent('#pl'));
 // reload: data from store
-await p.reload();await p.waitForTimeout(600);await p.goto('file://'+D+'out/index.html#home');await p.waitForTimeout(300);
-console.log('home kpi after reload:',await p.textContent('.kpi.hi'));
+await p.reload();await p.waitForTimeout(600);await p.goto('file://'+D+'out/index.html#home');await p.waitForTimeout(1500);
+console.log('home kpi after reload:',await p.textContent('.hero-main'));
 // backup download via capability
 await p.goto('file://'+D+'out/index.html#settings');await p.waitForTimeout(300);await p.click('[data-act=backup]');await p.waitForTimeout(200);
 const sv=await p.evaluate(()=>window.__saved&&{f:window.__saved.filename,n:window.__saved.data.length});console.log('saved:',sv);

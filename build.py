@@ -27,9 +27,9 @@ self.addEventListener('fetch',e=>{{const r=e.request;if(r.method!=='GET')return;
 """)
 from PIL import Image,ImageDraw
 for n in (192,512):
-  im=Image.new('RGB',(n,n),'#16171a');d=ImageDraw.Draw(im);s=n/32
-  m=n*0.18;d.rounded_rectangle([m,m,n-m,n-m],radius=n*0.14,fill='#ffcc00')
+  im=Image.new('RGB',(n,n),'#101217');d=ImageDraw.Draw(im);s=n/32
+  m=n*0.18;d.rounded_rectangle([m,m,n-m,n-m],radius=n*0.14,fill='#e3b23c')
   c=lambda x,y:(n/2+(x-16)*s*0.62,n/2+(y-16)*s*0.62)
-  d.polygon([c(*p) for p in [(18,5),(9,18),(15,18),(13,27),(23,13),(17,13)]],fill='#16171a')
+  d.polygon([c(*p) for p in [(18,5),(9,18),(15,18),(13,27),(23,13),(17,13)]],fill='#101217')
   im.save(P/f'icon-{n}.png')
 print(len(html),'bytes; pwa',v)

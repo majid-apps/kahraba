@@ -86,6 +86,6 @@ for(const v of ['home','reports','people','docs','orders','more','buy']){await p
 console.log('home kpis:',await p.evaluate(()=>{location.hash='home';return 1}));await p.waitForTimeout(200);
 console.log(await p.evaluate(()=>[...document.querySelectorAll('.kpi')].map(k=>k.innerText.replace(/\n/g,' '))));
 // reload persistence
-await p.reload();await p.waitForTimeout(600);console.log('after reload home kpis:',await p.evaluate(()=>[...document.querySelectorAll('.kpi')].map(k=>k.innerText.replace(/\n/g,' '))));
+await p.reload();await p.waitForTimeout(600);console.log('after reload home kpis:',await p.evaluate(()=>[...document.querySelectorAll('.hero-main,.hero-stats a')].map(k=>k.innerText.replace(/\n/g,' '))));
 console.log('ERRORS:',errs);
 await b.close();})();

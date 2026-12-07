@@ -20,31 +20,36 @@ function banner(){let h='';
   if(ui.ed&&ui.ed.L.length&&ui.view!=='sell')h+=`<div class="banner">لديك ${esc(KINDS[ui.ed.k].t)} غير محفوظة (${ui.ed.L.length} مادة). <a href="#sell">متابعتها</a></div>`;
   return h}
 
+const QI={cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg>',box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',truck:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>',coin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>',bill:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>',doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',cube:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4zM2 4h20v3H2zM10 11h4"/></svg>'};
 V.home=()=>{const td=dstr(),a=agg(td,td);
   const debt=M.partyList.filter(p=>p.ty!=='s').reduce((s,p)=>s+Math.max(0,M.bal[p.id]||0),0);
   const low=lowItems(),open=M.jobList.filter(j=>j.st!=='closed').sort((x,y)=>jobRem(y.id)-jobRem(x.id));
   const fresh=!M.itemList.length&&!M.list.length;
-  return `${banner()}${fresh?`<div class="card" style="border-color:var(--accd);margin-bottom:16px"><h2>أهلاً بك — ابدأ بثلاث خطوات</h2><ol style="margin:8px 0 0;padding-inline-start:22px;line-height:2">
+  return `${banner()}
+  <section class="hero">
+   <div class="hero-top"><div><small>${new Date().getHours()<12?'صباح الخير':'مساء الخير'}</small><h1>${esc(M.set.name||DEF.name)}</h1></div><span class="hero-date">${DAYS[new Date().getDay()]}<b class="num">${fdate(td)}</b></span></div>
+   <div class="hero-main"><small>مبيعات اليوم · ${esc(cur())}</small><b class="num">${fmt(a.rev)}</b><span>${a.cnt} فاتورة${a.ret?` · مرتجع ${fmt(a.ret)}`:''}</span></div>
+   <div class="hero-stats">
+    <a href="#reports"><small>ربح اليوم</small><b class="num">${fmt(a.gp)}</b></a>
+    <a href="#cash"><small>الصندوق</small><b class="num">${fmt(M.cash)}</b></a>
+    <a href="#people"><small>ديون لنا</small><b class="num">${fmt(debt)}</b></a></div></section>
+  <div class="sell2">
+   <button type="button" class="gold" data-act="new" data-k="sale" data-lv="r">${QI.cart}<span><b>بيع مفرق</b><small>بالقطعة للزبون</small></span></button>
+   <button type="button" class="gold alt" data-act="new" data-k="sale" data-lv="w">${QI.box}<span><b>بيع جملة</b><small>بأسعار الجملة</small></span></button></div>
+  <div class="tiles">
+   <button type="button" data-act="new" data-k="issue">${QI.out}<span>صرف لورشة</span></button>
+   <button type="button" data-act="new" data-k="wret">${QI.back}<span>زوائد ورشة</span></button>
+   <button type="button" data-act="new" data-k="sret">${QI.undo}<span>مرتجع بيع</span></button>
+   <button type="button" data-act="new" data-k="buy">${QI.truck}<span>شراء بضاعة</span></button>
+   <button type="button" data-act="vch" data-k="rcpt">${QI.coin}<span>قبض دفعة</span></button>
+   <button type="button" data-act="vch" data-k="exp">${QI.bill}<span>مصروف</span></button>
+   <button type="button" data-act="new" data-k="quote">${QI.doc}<span>عرض سعر</span></button>
+   <a href="#items">${QI.cube}<span>المواد</span></a></div>
+  ${fresh?`<div class="panel start sec"><h2>أهلاً بك — ابدأ بثلاث خطوات</h2><ol style="margin:8px 0 0;padding-inline-start:22px;line-height:2">
    <li>اكتب اسم المحل وهاتفه من <a href="#settings">الإعدادات</a> (يظهران على الفاتورة).</li>
    <li>أضف المواد: <button type="button" class="btn sm pri" data-act="starter">قائمة مواد كهربائية جاهزة</button> ثم عدّل أسعارها، أو <button type="button" class="btn sm" data-act="importItems">الصقها من إكسل</button></li>
    <li>أضف الورشات والزبائن من <a href="#people">الحسابات</a>، وافتح لكل بيت أو محل «مشروعاً» تصرف له المواد وتستلم زوائده.</li></ol></div>`:''}
-  <div class="head"><h1>${DAYS[new Date().getDay()]} <span class="num">${fdate(td)}</span></h1></div>
-  <div class="kpis">
-   <div class="kpi hi"><small>مبيعات اليوم (${esc(cur())})</small><b class="num">${fmt(a.rev)}</b><small>${a.cnt} فاتورة${a.ret?` · مرتجع ${fmt(a.ret)}`:''}</small></div>
-   <div class="kpi"><small>ربح اليوم</small><b class="num">${fmt(a.gp)}</b></div>
-   <div class="kpi"><small>في الصندوق الآن</small><b class="num">${fmt(M.cash)}</b></div>
-   <div class="kpi"><small>ديون على الزبائن والورشات</small><b class="num owe">${fmt(debt)}</b></div></div>
-  <div class="quick">
-   <button type="button" class="btn pri" data-act="new" data-k="sale" data-lv="r">بيع مفرق</button>
-   <button type="button" class="btn pri" data-act="new" data-k="sale" data-lv="w">بيع جملة</button>
-   <button type="button" class="btn" data-act="new" data-k="issue">صرف مواد لورشة</button>
-   <button type="button" class="btn" data-act="new" data-k="wret">إرجاع زوائد ورشة</button>
-   <button type="button" class="btn" data-act="new" data-k="sret">مرتجع بيع</button>
-   <button type="button" class="btn" data-act="new" data-k="buy">شراء بضاعة</button>
-   <button type="button" class="btn" data-act="vch" data-k="rcpt">قبض دفعة</button>
-   <button type="button" class="btn" data-act="vch" data-k="exp">مصروف</button>
-   <button type="button" class="btn" data-act="new" data-k="quote">عرض سعر</button></div>
-  <section class="sec"><h2>مبيعات آخر 14 يوماً</h2>${(()=>{const f=addDays(td,-13);return barsHtml(f,td,agg(f,td).days)})()}</section>
+  <section class="sec panel"><div class="row sp" style="margin-bottom:6px"><h2>مبيعات آخر 14 يوماً</h2><small class="num">${(()=>{const f=addDays(td,-13);return fmt(agg(f,td).rev)})()}</small></div>${(()=>{const f=addDays(td,-13),g=agg(f,td);return g.rev?barsHtml(f,td,g.days):'<div class="empty">لا مبيعات بعد — ستظهر هنا أول فاتورة</div>'})()}</section>
   <div class="two sec">
    <section><div class="row sp" style="margin-bottom:10px"><h2>مشاريع مفتوحة (${open.length})</h2><a href="#jobs" class="btn sm">الكل</a></div>
     ${open.length?`<div class="list">${open.slice(0,6).map(jobLi).join('')}</div>`:'<div class="empty">لا مشاريع مفتوحة</div>'}</section>
