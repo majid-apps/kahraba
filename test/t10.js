@@ -14,7 +14,7 @@ await w.click('[data-act=rqSend]');await w.waitForTimeout(400);
 const u1=await lastWa(w);const wa=decodeURIComponent(u1);console.log('to:',u1.slice(0,32));console.log(wa.split('text=')[1].split('\n').slice(0,8).join(' | '));
 const link=wa.match(/https:\/\/majid-apps\.github\.io\/kahraba\/#in=\S+/)[0];console.log('link len',link.length);
 // shop
-const s=await mk();await s.goto(U);await s.waitForTimeout(500);await s.click('[data-act=starter]');await s.waitForTimeout(300);{const m=await s.$('#modals .btn.pri');if(m)await m.click()}await s.waitForTimeout(400);await s.evaluate(()=>document.querySelectorAll('#modals>*').forEach(x=>x.remove()));
+const s=await mk();await s.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));await s.goto(U);await s.waitForTimeout(500);await s.click('[data-act=starter]');await s.waitForTimeout(300);{const m=await s.$('#modals .btn.pri');if(m)await m.click()}await s.waitForTimeout(400);await s.evaluate(()=>document.querySelectorAll('#modals>*').forEach(x=>x.remove()));
 await s.goto(fix(link));await s.waitForTimeout(700);
 console.log('shop modal:',(await s.textContent('#modals')).replace(/\s+/g,' ').slice(0,260));await s.screenshot({path:'test/req-2.png'});
 await s.click('#rq-price');await s.waitForTimeout(500);

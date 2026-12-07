@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const D='/tmp/claude-0/s/456348499498/scratchpad/kahraba/';
-(async()=>{const b=await chromium.launch();const p=await (await b.newContext({viewport:{width:390,height:844}})).newPage();
+(async()=>{const b=await chromium.launch();const p=await (await b.newContext({viewport:{width:390,height:844}})).newPage();await p.addInitScript(()=>{if(!localStorage.getItem('kh:role'))localStorage.setItem('kh:role','"shop"')});
 p.on('pageerror',x=>console.log('ERR',x.message));await p.route('**/fonts.g*/**',r=>r.abort());
 await p.goto('file://'+D+'out/index.html#items');await p.waitForTimeout(400);
 await p.click('[data-act=itemNew]');await p.fill('#modals [name=n]','قاطع 16');await p.fill('#modals [name=q0]','50');await p.click('#modals form button.pri');await p.waitForTimeout(150);

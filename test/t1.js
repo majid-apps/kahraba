@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const OUT='/tmp/claude-0/s/456348499498/scratchpad/kahraba/test/';
 (async()=>{
 const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});
-const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push('CONSOLE '+m.text())});
+const p=await ctx.newPage();await p.addInitScript(()=>{if(!localStorage.getItem('kh:role'))localStorage.setItem('kh:role','"shop"')});const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push('CONSOLE '+m.text())});
 await p.route('**/fonts.googleapis.com/**',r=>r.abort());await p.route('**/fonts.gstatic.com/**',r=>r.abort());
 await p.goto('file://'+OUT+'../out/index.html');await p.waitForTimeout(500);
 const ok=async()=>{await p.click('#modals [data-ok]');await p.waitForTimeout(100)};

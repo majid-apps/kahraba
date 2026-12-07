@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');
 const D='/tmp/claude-0/s/456348499498/scratchpad/kahraba/';
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},colorScheme:'dark'});
-const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));
+const p=await ctx.newPage();await p.addInitScript(()=>{if(!localStorage.getItem('kh:role'))localStorage.setItem('kh:role','"shop"')});const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));
 await p.route('**/fonts.g*/**',r=>r.abort());
 await p.goto('file://'+D+'out/index.html#items');await p.waitForTimeout(400);
 await p.click('[data-act=itemNew]');const m='#modals ';

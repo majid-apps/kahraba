@@ -109,9 +109,13 @@ function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){op
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
   $('#shop').textContent=M.set.name||DEF.name;document.title=M.set.name||DEF.name;
-  document.body.classList.toggle('solo',ui.view==='order'||ui.view==='reply');
   for(const a of $$('#nav a'))a.classList.toggle('on',a.dataset.v===ui.view||(a.dataset.v==='more'&&!NARROW.includes(ui.view)));
   if(S.mode==='loading'||(S.mode==='cloud'&&S.loaded.size<COLS.length&&!S.slow)){m.innerHTML='<p class="mute" style="padding:40px 0;text-align:center">جارٍ تحميل بيانات المحل…</p>';return}
+  let role=curRole();
+  if(!role&&BUYV.includes(ui.view)){role='buyer';setRole(role)}
+  if(role==='buyer'&&!BUYV.includes(ui.view)){ui.view='order';history.replaceState(null,'','#order')}
+  document.body.classList.toggle('solo',role!=='shop');document.body.classList.toggle('buyer',role==='buyer');
+  if(!role){m.innerHTML=V.role();return}
   if(ui.view==='sell'&&!ui.ed)ui.ed=newEd('sale');
   m.innerHTML=ui.view==='sell'?edView():(V[ui.view]||V.home)();
   if(ui.view==='sell'&&matchMedia('(min-width:900px)').matches&&!$$('#modals .mback').length){const q=$('#ed-q');q&&q.focus()}

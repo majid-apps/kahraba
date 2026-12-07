@@ -193,3 +193,11 @@ body.solo .nav{display:none}body.solo main{padding-bottom:40px}
 .rq-add .btn{grid-column:1/-1}
 .rq-add input,.rq-add select{min-height:46px;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--bg);width:100%}
 @media(min-width:700px){.rq-add{grid-template-columns:1fr 90px 110px auto}.rq-add .btn{grid-column:auto}}
+
+body.solo .sync{display:none}
+.role-pick{max-width:520px;margin:6vh auto 0;display:flex;flex-direction:column;gap:14px;text-align:center}
+.role-pick h1{font-size:26px;line-height:1.5}.gold-t{background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent}
+.role-pick .gold{display:flex;align-items:center;gap:14px;text-align:start;border:0;cursor:pointer;border-radius:20px;padding:20px;min-height:96px;background:var(--gold);color:var(--accink);box-shadow:0 12px 26px -14px rgb(185 135 42/.9)}
+.role-pick .gold.alt{background:linear-gradient(160deg,#20232c,#111318);color:#f5f1e6;border:1px solid rgb(227 178 60/.3)}
+.role-pick .gold.alt svg{color:var(--acc)}.role-pick svg{width:36px;height:36px;flex:none}.role-pick b{display:block;font-size:19px}.role-pick small{display:block;font-size:13px;color:inherit;opacity:.75}
+.c-foot{text-align:center;margin-top:28px;font-size:14px}.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit}

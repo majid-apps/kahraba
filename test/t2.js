@@ -2,7 +2,7 @@ const {chromium}=require('playwright');const fs=require('fs');
 const D='/tmp/claude-0/s/456348499498/scratchpad/kahraba/';
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1280,height:860}});
 await ctx.addInitScript({content:fs.readFileSync(D+'test/mock.js','utf8')});
-const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_FAILED'))errs.push('CONSOLE '+m.text())});
+const p=await ctx.newPage();await p.addInitScript(()=>{if(!localStorage.getItem('kh:role'))localStorage.setItem('kh:role','"shop"')});const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_FAILED'))errs.push('CONSOLE '+m.text())});
 await p.route('**/fonts.g*/**',r=>r.abort());
 await p.goto('file://'+D+'out/index.html');await p.waitForTimeout(400);
 console.log('badge:',await p.textContent('#sync'));

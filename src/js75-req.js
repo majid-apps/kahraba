@@ -31,7 +31,8 @@ V.order=()=>{const d=reqDraft(),h=whist(),units=[...new Set(['قطعة','متر'
    <div id="rq-lines">${rqLines(d)}</div>
    <div class="fld" style="margin-top:12px"><label>ملاحظة للمحل</label><input data-in="rq" data-f="n" value="${esc(d.n)}" placeholder="مثال: نوعية أوروبية، التسليم غداً"></div>
    <div class="row end" style="margin-top:10px">${d.L.length?'<button type="button" class="btn bad" data-act="rqClear">تفريغ</button>':''}<button type="button" class="btn pri" data-act="rqSend">إرسال الطلب للمحل عبر واتساب</button></div></section>
-  ${h.length?`<section class="sec"><h2>الأسعار التي وصلتني</h2><div class="list">${h.map((r,i)=>`<button type="button" class="li" data-act="rqView" data-i="${i}"><span class="t"><b>${esc(r.j||'طلب مواد')}</b><small>${esc(r.s||'')} · عرض رقم ${r.no} · ${fdate(r.d)}</small></span><span class="v"><b class="num">${fmt(r.tot)}</b><small>${esc(r.cur||'')}</small></span></button>`).join('')}</div></section>`:''}`};
+  ${h.length?`<section class="sec"><h2>الأسعار التي وصلتني</h2><div class="list">${h.map((r,i)=>`<button type="button" class="li" data-act="rqView" data-i="${i}"><span class="t"><b>${esc(r.j||'طلب مواد')}</b><small>${esc(r.s||'')} · عرض رقم ${r.no} · ${fdate(r.d)}</small></span><span class="v"><b class="num">${fmt(r.tot)}</b><small>${esc(r.cur||'')}</small></span></button>`).join('')}</div></section>`:''}
+  ${curRole()==='buyer'?'<p class="mute c-foot"><button type="button" class="lnk" data-act="roleSwitch">أنا صاحب المحل</button></p>':'<p class="mute c-foot"><a href="#more">رجوع إلى المحل</a></p>'}`};
 const units_=()=>M.itemList.map(x=>x.u).filter(Boolean);
 function rqLines(d){return d.L.length?`<div class="list">${d.L.map((l,i)=>`<div class="li"><span class="t"><b>${esc(l[0])}</b></span><span class="pin" style="width:92px"><input data-in="rqq" data-i="${i}" inputmode="decimal" value="${esc(plain(l[1]))}" aria-label="الكمية"></span><small style="width:46px">${esc(l[2])}</small><button type="button" class="btn ic sm" data-act="rqDel" data-i="${i}" aria-label="حذف">✕</button></div>`).join('')}</div>`:'<div class="empty">لم تضف مواد بعد</div>'}
 function rqText(d,link){return [`*طلب مواد* — ${M.set.name||DEF.name}`,`الورشة: ${d.w}${d.ph?' ('+d.ph+')':''}`,d.j?`المشروع: ${d.j}${d.a?' — '+d.a:''}`:'','—————',...d.L.map((l,i)=>`${i+1}. ${l[0]}: ${fq(l[1])} ${l[2]}`),'—————',d.n?`ملاحظة: ${d.n}`:'',`للتسعير افتح الرابط:`,link].filter(Boolean).join('\n')}
@@ -83,7 +84,7 @@ V.reply=()=>{const o=ui.reply;if(!o)return V.order();const g=o.L.reduce((s,l)=>s
 async function openIncoming(z){let o=null;try{o=await unpackObj(z)}catch(e){}
   history.replaceState(null,'',location.pathname+location.search);
   if(!o||o.v!==1)return toast('الرابط غير صالح أو ناقص','bad'),go('home');
-  if(o.t==='r'){go('home');setTimeout(()=>inReq(o),60)}else if(o.t==='q')inQuote(o);else go('home')}
+  if(o.t==='r'){if(curRole()==='buyer')return toast('هذا طلب موجّه لصاحب المحل، يُفتح على جواله','bad'),go('order');if(!curRole())setRole('shop');go('home');setTimeout(()=>inReq(o),60)}else if(o.t==='q')inQuote(o);else go('home')}
 
 const REQ_ACT={
   rqAdd:()=>{const n=$('#rq-n').value.trim(),q=num($('#rq-q').value)||1,u=$('#rq-u').value;if(!n)return toast('اكتب اسم المادة','bad');
@@ -101,3 +102,15 @@ const REQ_ACT={
   sendQ:a=>sendQuote(M.tx[a.dataset.id]),
   shareOrderLink:()=>{const t=`لطلب المواد من *${M.set.name||DEF.name}* وتسعيرها:\n${APP_URL}#order\nاكتب المواد وأرسلها، ويصلك التسعير على واتساب.`;window.open(`https://wa.me/?text=${encodeURIComponent(t)}`,'_blank','noopener')}};
 const REQ_IN={rq:e=>{const d=reqDraft();d[e.dataset.f]=e.value;saveReq(d)},rqq:e=>{const d=reqDraft(),l=d.L[+e.dataset.i];if(l){l[1]=num(e.value);saveReq(d)}}};
+
+/* من يستعمل هذا الجهاز: صاحب المحل أم ورشة/زبون */
+const ROLEK='kh:role',BUYV=['order','reply'];
+function curRole(){let r=LS.get(ROLEK,null);if(!r&&(M.itemList.length||(M.all||[]).length)){r='shop';LS.set(ROLEK,r)}return r}
+const setRole=r=>LS.set(ROLEK,r);
+V.role=()=>`<div class="role-pick"><h1>أهلاً بك في<br><span class="gold-t">${esc(M.set.name||DEF.name)}</span></h1><p class="mute">من يستعمل هذا الجوال؟</p>
+ <button type="button" class="gold" data-act="roleBuy">${QI.cart}<span><b>أنا ورشة أو زبون</b><small>أطلب مواد من المحل ويصلني التسعير</small></span></button>
+ <button type="button" class="gold alt" data-act="roleShop">${QI.cube}<span><b>أنا صاحب المحل</b><small>البيع والمخزون والحسابات</small></span></button></div>`;
+Object.assign(REQ_ACT,{
+  roleBuy:()=>{setRole('buyer');go('order')},
+  roleShop:async()=>{if(!(await ask('هذا الخيار لصاحب المحل فقط: يفتح شاشات البيع والمخزون والحسابات على هذا الجوال. متابعة؟','نعم، أنا صاحب المحل')))return;setRole('shop');go('home')},
+  roleSwitch:async()=>{if(!(await ask('تحويل هذا الجوال إلى جهاز صاحب المحل؟ (للمحل فقط)','تحويل')))return;setRole('shop');go('home')}});

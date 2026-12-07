@@ -211,6 +211,14 @@ body.solo .nav{display:none}body.solo main{padding-bottom:40px}
 .rq-add input,.rq-add select{min-height:46px;border:1px solid var(--line);border-radius:12px;padding:6px 10px;background:var(--bg);width:100%}
 @media(min-width:700px){.rq-add{grid-template-columns:1fr 90px 110px auto}.rq-add .btn{grid-column:auto}}
 
+body.solo .sync{display:none}
+.role-pick{max-width:520px;margin:6vh auto 0;display:flex;flex-direction:column;gap:14px;text-align:center}
+.role-pick h1{font-size:26px;line-height:1.5}.gold-t{background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent}
+.role-pick .gold{display:flex;align-items:center;gap:14px;text-align:start;border:0;cursor:pointer;border-radius:20px;padding:20px;min-height:96px;background:var(--gold);color:var(--accink);box-shadow:0 12px 26px -14px rgb(185 135 42/.9)}
+.role-pick .gold.alt{background:linear-gradient(160deg,#20232c,#111318);color:#f5f1e6;border:1px solid rgb(227 178 60/.3)}
+.role-pick .gold.alt svg{color:var(--acc)}.role-pick svg{width:36px;height:36px;flex:none}.role-pick b{display:block;font-size:19px}.role-pick small{display:block;font-size:13px;color:inherit;opacity:.75}
+.c-foot{text-align:center;margin-top:28px;font-size:14px}.lnk{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit}
+
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').querySelector('thead tr');c.dataset.l=h&&h.cells[i]?h.cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1166,7 +1174,8 @@ V.order=()=>{const d=reqDraft(),h=whist(),units=[...new Set(['قطعة','متر'
    <div id="rq-lines">${rqLines(d)}</div>
    <div class="fld" style="margin-top:12px"><label>ملاحظة للمحل</label><input data-in="rq" data-f="n" value="${esc(d.n)}" placeholder="مثال: نوعية أوروبية، التسليم غداً"></div>
    <div class="row end" style="margin-top:10px">${d.L.length?'<button type="button" class="btn bad" data-act="rqClear">تفريغ</button>':''}<button type="button" class="btn pri" data-act="rqSend">إرسال الطلب للمحل عبر واتساب</button></div></section>
-  ${h.length?`<section class="sec"><h2>الأسعار التي وصلتني</h2><div class="list">${h.map((r,i)=>`<button type="button" class="li" data-act="rqView" data-i="${i}"><span class="t"><b>${esc(r.j||'طلب مواد')}</b><small>${esc(r.s||'')} · عرض رقم ${r.no} · ${fdate(r.d)}</small></span><span class="v"><b class="num">${fmt(r.tot)}</b><small>${esc(r.cur||'')}</small></span></button>`).join('')}</div></section>`:''}`};
+  ${h.length?`<section class="sec"><h2>الأسعار التي وصلتني</h2><div class="list">${h.map((r,i)=>`<button type="button" class="li" data-act="rqView" data-i="${i}"><span class="t"><b>${esc(r.j||'طلب مواد')}</b><small>${esc(r.s||'')} · عرض رقم ${r.no} · ${fdate(r.d)}</small></span><span class="v"><b class="num">${fmt(r.tot)}</b><small>${esc(r.cur||'')}</small></span></button>`).join('')}</div></section>`:''}
+  ${curRole()==='buyer'?'<p class="mute c-foot"><button type="button" class="lnk" data-act="roleSwitch">أنا صاحب المحل</button></p>':'<p class="mute c-foot"><a href="#more">رجوع إلى المحل</a></p>'}`};
 const units_=()=>M.itemList.map(x=>x.u).filter(Boolean);
 function rqLines(d){return d.L.length?`<div class="list">${d.L.map((l,i)=>`<div class="li"><span class="t"><b>${esc(l[0])}</b></span><span class="pin" style="width:92px"><input data-in="rqq" data-i="${i}" inputmode="decimal" value="${esc(plain(l[1]))}" aria-label="الكمية"></span><small style="width:46px">${esc(l[2])}</small><button type="button" class="btn ic sm" data-act="rqDel" data-i="${i}" aria-label="حذف">✕</button></div>`).join('')}</div>`:'<div class="empty">لم تضف مواد بعد</div>'}
 function rqText(d,link){return [`*طلب مواد* — ${M.set.name||DEF.name}`,`الورشة: ${d.w}${d.ph?' ('+d.ph+')':''}`,d.j?`المشروع: ${d.j}${d.a?' — '+d.a:''}`:'','—————',...d.L.map((l,i)=>`${i+1}. ${l[0]}: ${fq(l[1])} ${l[2]}`),'—————',d.n?`ملاحظة: ${d.n}`:'',`للتسعير افتح الرابط:`,link].filter(Boolean).join('\n')}
@@ -1218,7 +1227,7 @@ V.reply=()=>{const o=ui.reply;if(!o)return V.order();const g=o.L.reduce((s,l)=>s
 async function openIncoming(z){let o=null;try{o=await unpackObj(z)}catch(e){}
   history.replaceState(null,'',location.pathname+location.search);
   if(!o||o.v!==1)return toast('الرابط غير صالح أو ناقص','bad'),go('home');
-  if(o.t==='r'){go('home');setTimeout(()=>inReq(o),60)}else if(o.t==='q')inQuote(o);else go('home')}
+  if(o.t==='r'){if(curRole()==='buyer')return toast('هذا طلب موجّه لصاحب المحل، يُفتح على جواله','bad'),go('order');if(!curRole())setRole('shop');go('home');setTimeout(()=>inReq(o),60)}else if(o.t==='q')inQuote(o);else go('home')}
 
 const REQ_ACT={
   rqAdd:()=>{const n=$('#rq-n').value.trim(),q=num($('#rq-q').value)||1,u=$('#rq-u').value;if(!n)return toast('اكتب اسم المادة','bad');
@@ -1236,6 +1245,18 @@ const REQ_ACT={
   sendQ:a=>sendQuote(M.tx[a.dataset.id]),
   shareOrderLink:()=>{const t=`لطلب المواد من *${M.set.name||DEF.name}* وتسعيرها:\n${APP_URL}#order\nاكتب المواد وأرسلها، ويصلك التسعير على واتساب.`;window.open(`https://wa.me/?text=${encodeURIComponent(t)}`,'_blank','noopener')}};
 const REQ_IN={rq:e=>{const d=reqDraft();d[e.dataset.f]=e.value;saveReq(d)},rqq:e=>{const d=reqDraft(),l=d.L[+e.dataset.i];if(l){l[1]=num(e.value);saveReq(d)}}};
+
+/* من يستعمل هذا الجهاز: صاحب المحل أم ورشة/زبون */
+const ROLEK='kh:role',BUYV=['order','reply'];
+function curRole(){let r=LS.get(ROLEK,null);if(!r&&(M.itemList.length||(M.all||[]).length)){r='shop';LS.set(ROLEK,r)}return r}
+const setRole=r=>LS.set(ROLEK,r);
+V.role=()=>`<div class="role-pick"><h1>أهلاً بك في<br><span class="gold-t">${esc(M.set.name||DEF.name)}</span></h1><p class="mute">من يستعمل هذا الجوال؟</p>
+ <button type="button" class="gold" data-act="roleBuy">${QI.cart}<span><b>أنا ورشة أو زبون</b><small>أطلب مواد من المحل ويصلني التسعير</small></span></button>
+ <button type="button" class="gold alt" data-act="roleShop">${QI.cube}<span><b>أنا صاحب المحل</b><small>البيع والمخزون والحسابات</small></span></button></div>`;
+Object.assign(REQ_ACT,{
+  roleBuy:()=>{setRole('buyer');go('order')},
+  roleShop:async()=>{if(!(await ask('هذا الخيار لصاحب المحل فقط: يفتح شاشات البيع والمخزون والحسابات على هذا الجوال. متابعة؟','نعم، أنا صاحب المحل')))return;setRole('shop');go('home')},
+  roleSwitch:async()=>{if(!(await ask('تحويل هذا الجوال إلى جهاز صاحب المحل؟ (للمحل فقط)','تحويل')))return;setRole('shop');go('home')}});
 
 /* ---------- الأحداث ---------- */
 const ACT={...REQ_ACT,
@@ -1348,9 +1369,13 @@ function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){op
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
   $('#shop').textContent=M.set.name||DEF.name;document.title=M.set.name||DEF.name;
-  document.body.classList.toggle('solo',ui.view==='order'||ui.view==='reply');
   for(const a of $$('#nav a'))a.classList.toggle('on',a.dataset.v===ui.view||(a.dataset.v==='more'&&!NARROW.includes(ui.view)));
   if(S.mode==='loading'||(S.mode==='cloud'&&S.loaded.size<COLS.length&&!S.slow)){m.innerHTML='<p class="mute" style="padding:40px 0;text-align:center">جارٍ تحميل بيانات المحل…</p>';return}
+  let role=curRole();
+  if(!role&&BUYV.includes(ui.view)){role='buyer';setRole(role)}
+  if(role==='buyer'&&!BUYV.includes(ui.view)){ui.view='order';history.replaceState(null,'','#order')}
+  document.body.classList.toggle('solo',role!=='shop');document.body.classList.toggle('buyer',role==='buyer');
+  if(!role){m.innerHTML=V.role();return}
   if(ui.view==='sell'&&!ui.ed)ui.ed=newEd('sale');
   m.innerHTML=ui.view==='sell'?edView():(V[ui.view]||V.home)();
   if(ui.view==='sell'&&matchMedia('(min-width:900px)').matches&&!$$('#modals .mback').length){const q=$('#ed-q');q&&q.focus()}
