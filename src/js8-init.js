@@ -108,7 +108,7 @@ function route(){let h=location.hash.slice(1)||'home';if(!VIEWS.includes(h))h='h
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
-  $('#shop').textContent=M.set.name||DEF.name;document.title=(M.set.name&&M.set.name!==DEF.name?M.set.name+' — ':'')+'دفتر محل الكهرباء';
+  $('#shop').textContent=M.set.name||DEF.name;document.title=M.set.name||DEF.name;
   for(const a of $$('#nav a'))a.classList.toggle('on',a.dataset.v===ui.view||(a.dataset.v==='more'&&!NARROW.includes(ui.view)));
   if(S.mode==='loading'||(S.mode==='cloud'&&S.loaded.size<COLS.length&&!S.slow)){m.innerHTML='<p class="mute" style="padding:40px 0;text-align:center">جارٍ تحميل بيانات المحل…</p>';return}
   if(ui.view==='sell'&&!ui.ed)ui.ed=newEd('sale');

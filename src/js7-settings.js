@@ -8,6 +8,7 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   <form id="sf"><div class="two">
   <section class="card"><h2>بيانات المحل</h2><p class="mute" style="margin-top:0">تظهر في رأس الفاتورة وفي رسائل واتساب.</p>
    <div class="fld"><label>اسم المحل</label><input name="name" value="${v(s.name)}"></div>
+   <div class="fld"><label>تحت الاسم في الفاتورة</label><input name="tag" value="${v(s.tag)}" placeholder="مثال: تمديدات · صيانة · أدوات كهربائية"></div>
    <div class="g2"><div class="fld"><label>الهاتف</label><input name="phone" inputmode="tel" value="${v(s.phone)}"></div><div class="fld"><label>العنوان</label><input name="addr" value="${v(s.addr)}"></div></div>
    <div class="fld"><label>عبارة أسفل الفاتورة</label><input name="foot" value="${v(s.foot)}"></div>
    <div class="g2"><div class="fld"><label>مقاس الطباعة</label><select name="paper"><option value="80" ${s.paper!=='A4'?'selected':''}>إيصال 80 مم</option><option value="A4" ${s.paper==='A4'?'selected':''}>ورقة A4</option></select></div>
@@ -25,9 +26,9 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   <section class="card sec"><h2>النسخ الاحتياطي والنقل</h2><p class="mute" style="margin-top:0">نزّل نسخة من كل البيانات (المواد والحسابات والمشاريع والفواتير) واحتفظ بها. الاستيراد يدمج النسخة مع الموجود ولا يحذف شيئاً.</p>
    <div class="row"><button type="button" class="btn pri" data-act="backup">تنزيل نسخة احتياطية</button><button type="button" class="btn" data-act="backupCopy">نسخ البيانات</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">استيراد نسخة<input type="file" id="restore" accept=".json,application/json" hidden></label><button type="button" class="btn" data-act="exportItems">تصدير المواد (CSV)</button></div></section>
   <section class="card sec" id="desk" hidden></section>
-  <p class="mute" style="font-size:13px;margin-top:20px">دفتر محل الكهرباء · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة</p>`};
+  <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة</p>`};
 function saveSettings(form){const E=form.elements,ops=[],s=M.set;
-  const val={name:E.name.value.trim()||DEF.name,phone:E.phone.value.trim(),addr:E.addr.value.trim(),foot:E.foot.value.trim(),paper:E.paper.value,cash0:num(E.cash0.value),
+  const val={name:E.name.value.trim()||DEF.name,phone:E.phone.value.trim(),addr:E.addr.value.trim(),foot:E.foot.value.trim(),tag:E.tag.value.trim(),paper:E.paper.value,cash0:num(E.cash0.value),
     cur:E.cur.value.trim()||DEF.cur,rate:num(E.rate.value),round:num(E.round.value),mr:num(E.mr.value),mw:num(E.mw.value),mj:num(E.mj.value),upcost:E.upcost.checked,
     cats:arrOf(E.cats.value),units:arrOf(E.units.value),expc:arrOf(E.expc.value)};
   for(const k in val)if(JSON.stringify(val[k])!==JSON.stringify(s[k]))ops.push(['meta',k,val[k]]);
@@ -80,5 +81,5 @@ function bulkPrice(){const m=modal('تعديل الأسعار بنسبة',`<form
     putMany(list.map(it=>{const o={...it,at:Date.now()};for(const f of fs)o[f]=roundTo(num(it[f])*(1+pct/100),it.usd?0:st);return ['cat',it.id,o]}),true);done(m);toast('تم تعديل الأسعار')}}
 function priceList(){const m=modal('قائمة أسعار',`<div class="g2"><div class="fld"><label>السعر</label><select id="pl-l">${Object.entries(LV).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div><div class="fld"><label>التصنيف</label><select id="pl-c"><option value="">الكل</option>${cats().map(c=>`<option>${esc(c)}</option>`).join('')}</select></div></div><div class="row end"><button type="button" class="btn pri" id="pl-go">عرض</button></div>`);
   $('#pl-go',m).onclick=()=>{const lv=$('#pl-l',m).value,c=$('#pl-c',m).value;const a=M.itemList.filter(it=>(!c||it.c===c)&&priceOf(it,lv)>0);done(m);
-    const o=[`*${M.set.name}*`,`قائمة أسعار ${LV[lv]}${c?' — '+c:''}`,`بتاريخ ${fdate(dstr())}`,'—————',...a.map(it=>`• ${it.n}: ${fmt(priceOf(it,lv))}${it.u?' / '+it.u:''}`),'—————',`الأسعار بـ${cur()}`];
+    const o=[`*${M.set.name||DEF.name}*`,`قائمة أسعار ${LV[lv]}${c?' — '+c:''}`,`بتاريخ ${fdate(dstr())}`,'—————',...a.map(it=>`• ${it.n}: ${fmt(priceOf(it,lv))}${it.u?' / '+it.u:''}`),'—————',`الأسعار بـ${cur()}`];
     share('قائمة أسعار','قائمة-أسعار',o.join('\n'),`${shopHead()}<div class="c"><b>قائمة أسعار ${LV[lv]}${c?' — '+esc(c):''}</b></div><table><thead><tr><th>المادة</th><th class="n">السعر</th></tr></thead><tbody>${a.map(it=>`<tr><td>${esc(it.n)}</td><td class="n">${fmt(priceOf(it,lv))} ${esc(it.u?'/ '+it.u:'')}</td></tr>`).join('')}</tbody></table>`)}}

@@ -10,7 +10,8 @@ async function printDoc(name,title,inner){const html=docHtml(title,inner);
   if(window.claude&&typeof window.claude.use==='function'){if(await saveFile(name+'.html',html))toast('تم حفظ الملف. افتحه واضغط «طباعة».');return}
   let w=null;try{w=window.open(URL.createObjectURL(new Blob([html],{type:'text/html'})))}catch(e){}
   if(!w){$('#print').innerHTML=inner;window.print()}}
-const shopHead=()=>`<h1>${esc(M.set.name)}</h1><div class="c m">${esc([M.set.phone,M.set.addr].filter(Boolean).join(' · '))}</div><hr>`;
+const LOGO='<svg width="34" height="34" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#111"/><path d="M18 5 9 18h6l-2 9 10-14h-6l1-8z" fill="#e3b23c"/></svg>';
+const shopHead=()=>`<div class="c">${LOGO}</div><h1>${esc(M.set.name||DEF.name)}</h1>${M.set.tag?`<div class="c m">${esc(M.set.tag)}</div>`:''}<div class="c m">${esc([M.set.phone,M.set.addr].filter(Boolean).join(' · '))}</div><hr>`;
 function txInner(t){const K=KINDS[t.k],p=M.parties[t.pid],j=M.jobs[t.jid];
   let h=`${shopHead()}<div class="c"><b>${esc(K.t)} رقم ${t.no}</b>${t.void?' (ملغاة)':''}</div><div class="m">التاريخ: ${fdate(t.d)} ${ftime(t.d)}</div>`;
   if(p)h+=`<div class="m">${t.k==='buy'||t.k==='bret'||t.k==='po'?'المورد':t.k==='issue'||t.k==='wret'?'الورشة':'السيد'}: ${esc(p.n)}</div>`;
@@ -25,8 +26,8 @@ function txInner(t){const K=KINDS[t.k],p=M.parties[t.pid],j=M.jobs[t.jid];
     h+=`<p>${v}${p?' السيد: <b>'+esc(p.n)+'</b>':''}${t.k==='exp'?': '+esc(t.ec||''):''}</p><table class="t"><tr class="big"><td>المبلغ</td><td class="n">${fmt(t.amt)} ${esc(cur())}</td></tr>${t.pm&&t.pm!=='cash'&&t.pm!=='disc'?`<tr><td>الطريقة</td><td class="n">${PM[t.pm]}</td></tr>`:''}</table>`}
   if(t.note)h+=`<div class="m">ملاحظة: ${esc(t.note)}</div>`;
   if(p&&p.ty!=='s'&&!t.void)h+=`<div class="m">رصيد الحساب الآن: ${balTxt(M.bal[p.id]||0)}</div>`;
-  return h+`<hr><div class="c m">${esc(M.set.foot||'')}</div>`}
-function txText(t){const K=KINDS[t.k],p=M.parties[t.pid],j=M.jobs[t.jid];const o=[`*${M.set.name}*`,`${K.t} رقم ${t.no}${t.void?' (ملغاة)':''}`,`التاريخ: ${fdate(t.d)} ${ftime(t.d)}`];
+  return h+`<hr><div class="c m">${esc(M.set.foot||'')}</div><div class="c m" style="font-size:.8em;margin-top:4px">${esc(M.set.name||DEF.name)}</div>`}
+function txText(t){const K=KINDS[t.k],p=M.parties[t.pid],j=M.jobs[t.jid];const o=[`*${M.set.name||DEF.name}*`,`${K.t} رقم ${t.no}${t.void?' (ملغاة)':''}`,`التاريخ: ${fdate(t.d)} ${ftime(t.d)}`];
   if(p)o.push(`الاسم: ${p.n}`);if(j)o.push(`المشروع: ${j.n}`);
   if(K.lines){o.push('—————');for(const l of t.L||[])o.push(`• ${l.n}\n   ${fq(l.q)}${l.u?' '+l.u:''} × ${fmt(l.p)} = ${fmt(num(l.q)*num(l.p))}`);o.push('—————');
     if(num(t.disc))o.push(`الخصم: ${fmt(t.disc)}`);o.push(`*الصافي: ${fmt(t.tot)} ${cur()}*`);
@@ -50,7 +51,7 @@ function showTx(id){const t=M.tx[id];if(!t)return;const K=KINDS[t.k],p=M.parties
 function share(title,name,text,inner,phones=[]){ui.share={name,title,text,inner};
   modal(title,`<pre class="rcpt" style="white-space:pre-wrap;font:inherit;margin:0;max-height:46vh;overflow:auto">${esc(text)}</pre><div class="row" style="margin-top:12px">${phones.filter(x=>x[1]).length?phones.filter(x=>x[1]).map(([l,ph])=>waLink(ph,text,'واتساب '+l)).join(''):waLink('',text,'واتساب')}<button type="button" class="btn" data-act="copyText">نسخ</button><button type="button" class="btn" data-act="printIt">طباعة / حفظ</button></div>`)}
 function jobShare(id){const j=M.jobs[id],a=M.ja[id],w=M.parties[j.pid],rem=jobRem(id),{rows}=jobMat(id);
-  const o=[`*${M.set.name}*`,`كشف مواد مشروع: ${j.n}`,`الورشة: ${w?w.n:'—'}`,`التاريخ: ${fdate(dstr())}`,'—————'];
+  const o=[`*${M.set.name||DEF.name}*`,`كشف مواد مشروع: ${j.n}`,`الورشة: ${w?w.n:'—'}`,`التاريخ: ${fdate(dstr())}`,'—————'];
   for(const r of rows)o.push(`• ${r.n}: مصروف ${fq(r.iq)}${r.rq?`، مرتجع ${fq(r.rq)}`:''}، صافي ${fq(r.nq)} × ${fmt(r.p)} = ${fmt(r.nv)}`);
   o.push('—————',`قيمة المواد الصافية: ${fmt(a.iss-a.ret)}`,`المدفوع: ${fmt(a.paid)}`);if(a.disc)o.push(`الخصم: ${fmt(a.disc)}`);o.push(`*${rem>=0?'الباقي':'له'}: ${fmt(Math.abs(rem))} ${cur()}*`);
   const inner=`${shopHead()}<div class="c"><b>كشف مواد مشروع</b></div><div class="m">المشروع: ${esc(j.n)}${j.addr?' — '+esc(j.addr):''}</div><div class="m">الورشة: ${esc(w?w.n:'—')}${j.own?' · صاحب المشروع: '+esc(j.own):''}</div><div class="m">التاريخ: ${fdate(dstr())}</div>
@@ -58,17 +59,17 @@ function jobShare(id){const j=M.jobs[id],a=M.ja[id],w=M.parties[j.pid],rem=jobRe
   <table class="t"><tr><td>قيمة المواد الصافية</td><td class="n">${fmt(a.iss-a.ret)}</td></tr><tr><td>المدفوع</td><td class="n">${fmt(a.paid)}</td></tr>${a.disc?`<tr><td>الخصم</td><td class="n">${fmt(a.disc)}</td></tr>`:''}<tr class="big"><td>${rem>=0?'الباقي':'له'}</td><td class="n">${fmt(Math.abs(rem))} ${esc(cur())}</td></tr></table><hr><div class="c m">${esc(M.set.foot||'')}</div>`;
   share('كشف المشروع',`كشف-${j.n}`,o.join('\n'),inner,[['للورشة',w&&w.ph],['لصاحب المشروع',j.ph]])}
 function stmtShare(id){const p=M.parties[id],rows=stmt(id),b=M.bal[id]||0;
-  const o=[`*${M.set.name}*`,`كشف حساب: ${p.n}`,`حتى ${fdate(dstr())}`,'—————'];
+  const o=[`*${M.set.name||DEF.name}*`,`كشف حساب: ${p.n}`,`حتى ${fdate(dstr())}`,'—————'];
   for(const r of rows.slice(-15))o.push(`${fdate(r.t.d)} ${stmtLabel(r.t)}: ${r.dr?'عليه '+fmt(r.dr):''}${r.dr&&r.cr?' / ':''}${r.cr?'له '+fmt(r.cr):''}`);
   o.push('—————',`*الرصيد: ${balTxt(b)} ${cur()}*`);if(b>0.009&&p.ty!=='s')o.push('نرجو التكرم بتسديد المبلغ، مع الشكر.');
   const inner=`${shopHead()}<div class="c"><b>كشف حساب</b></div><div class="m">الاسم: ${esc(p.n)} · حتى ${fdate(dstr())}</div><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${num(p.b0)?`<tr><td></td><td>رصيد سابق</td><td class="n">${num(p.b0)>0?fmt(p.b0):''}</td><td class="n">${num(p.b0)<0?fmt(-num(p.b0)):''}</td><td class="n">${balTxt(p.b0)}</td></tr>`:''}${rows.map(r=>`<tr><td>${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}</td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}</tbody></table><table class="t"><tr class="big"><td>الرصيد</td><td class="n">${balTxt(b)} ${esc(cur())}</td></tr></table>`;
   share('كشف حساب',`كشف-حساب-${p.n}`,o.join('\n'),inner,[['',p.ph]])}
 function dayShare(d){const a=agg(d,d);const txs=M.list.filter(t=>t.d.slice(0,10)===d);let inn=0,out=0;for(const t of txs){const c=cashOf(t);if(c>0)inn+=c;else out-=c}
   const end=num(M.set.cash0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0);
-  const o=[`*${M.set.name}*`,`تقرير إقفال ${DAYS[pdate(d).getDay()]} ${fdate(d)}`,'—————',`المبيعات: ${fmt(a.rev)} (${a.cnt} فاتورة)`,`المرتجعات: ${fmt(a.ret)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,'—— الصندوق ——',`رصيد البداية: ${fmt(end-inn+out)}`,`داخل: ${fmt(inn)}`,`خارج: ${fmt(out)}`,`*رصيد النهاية: ${fmt(end)} ${cur()}*`];
+  const o=[`*${M.set.name||DEF.name}*`,`تقرير إقفال ${DAYS[pdate(d).getDay()]} ${fdate(d)}`,'—————',`المبيعات: ${fmt(a.rev)} (${a.cnt} فاتورة)`,`المرتجعات: ${fmt(a.ret)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,'—— الصندوق ——',`رصيد البداية: ${fmt(end-inn+out)}`,`داخل: ${fmt(inn)}`,`خارج: ${fmt(out)}`,`*رصيد النهاية: ${fmt(end)} ${cur()}*`];
   share('تقرير إقفال اليوم',`إقفال-${d}`,o.join('\n'),`${shopHead()}<pre style="font:inherit;white-space:pre-wrap">${esc(o.slice(1).join('\n').replace(/\*/g,''))}</pre>`)}
 function repShare(){const f=ui.f.rep||{p:'month'};const [from,to]=range(f),a=agg(from,to);
-  const o=[`*${M.set.name}*`,`ملخص من ${fdate(from)} إلى ${fdate(to)}`,'—————',`صافي المبيعات: ${fmt(a.rev)}`,`  مفرق ${fmt(a.ch.r||0)} · جملة ${fmt(a.ch.w||0)} · ورشات ${fmt(a.ch.j||0)}`,`كلفة البضاعة: ${fmt(a.cogs)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,`*صافي الربح: ${fmt(a.net)} ${cur()}*`];
+  const o=[`*${M.set.name||DEF.name}*`,`ملخص من ${fdate(from)} إلى ${fdate(to)}`,'—————',`صافي المبيعات: ${fmt(a.rev)}`,`  مفرق ${fmt(a.ch.r||0)} · جملة ${fmt(a.ch.w||0)} · ورشات ${fmt(a.ch.j||0)}`,`كلفة البضاعة: ${fmt(a.cogs)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,`*صافي الربح: ${fmt(a.net)} ${cur()}*`];
   share('ملخص التقرير',`تقرير-${from}-${to}`,o.join('\n'),`${shopHead()}<pre style="font:inherit;white-space:pre-wrap">${esc(o.slice(1).join('\n').replace(/\*/g,''))}</pre>`)}
 
 /* سندات: قبض، دفع، مصروف، صندوق */

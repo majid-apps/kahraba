@@ -73,6 +73,7 @@ function doRebuild(){
     if(c==='cat')Object.assign(m.items,d.i);else if(c==='ppl')Object.assign(m.parties,d.p);
     else if(c==='jobs')Object.assign(m.jobs,d.j);else if(c==='days')Object.assign(m.tx,d.t);
     else if(p==='meta/settings')for(const k in d.s||{})if(d.s[k]!=null)m.set[k]=d.s[k]}
+  if(!String(m.set.name||'').trim()||m.set.name==='محل الكهرباء')m.set.name=DEF.name;
   M=m;calc();afterData();
 }
 function eff(t){const tot=num(t.tot),paid=num(t.paid),amt=num(t.amt);
