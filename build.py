@@ -12,10 +12,10 @@ STAND=html.replace(OLD,'البيانات محفوظة في متصفح هذا ا�
 pathlib.Path('send/daftar-kahraba.html').write_text(STAND)
 # installable (PWA) build
 P=pathlib.Path('pwa');P.mkdir(exist_ok=True)
-head='<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#16171a">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="دفتر الكهرباء">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n'
+head='<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#16171a">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="الياسين">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n'
 ph=STAND.replace('<title>',head+'<title>',1)
 (P/'index.html').write_text(ph)
-(P/'manifest.webmanifest').write_text(json.dumps({"name":"دفتر محل الكهرباء","short_name":"دفتر الكهرباء","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#16171a","theme_color":"#16171a",
+(P/'manifest.webmanifest').write_text(json.dumps({"name":"الياسين — دفتر محل الكهرباء","short_name":"الياسين","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#16171a","theme_color":"#16171a",
  "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},ensure_ascii=False,indent=1))
 v=hashlib.sha1(ph.encode()).hexdigest()[:8]
 (P/'sw.js').write_text(f"""const V='kh-{v}',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
