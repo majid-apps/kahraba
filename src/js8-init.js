@@ -48,12 +48,14 @@ const ACT={...REQ_ACT,
   editTx:a=>{const t=M.tx[a.dataset.id];if(t)openEd(t.k,{ed:edFromTx(t)})},
   editV:a=>{const t=M.tx[a.dataset.id];if(t)voucher(t.k,{},t.id)},
   retTx:a=>openEd('sret',{ed:retEd(a.dataset.id)}),
-  convQ:a=>{const t=M.tx[a.dataset.id],k=a.dataset.k;const lines=(t.L||[]).map(l=>({i:l.i,n:l.n,u:l.u||'',f:num(l.f)||1,q:num(l.q),p:k==='buy'||!M.items[l.i]?num(l.p):(num(l.f)||1)>1?priceOf2(M.items[l.i],t.lv||'r'):num(l.p),c:l.i&&M.items[l.i]?r2(costOf(M.items[l.i])*(num(l.f)||1)):num(l.c),man:1,svc:l.i?0:1}));
-    openEd(k,{lv:t.lv||'r',pid:k==='issue'?null:t.pid,lines,note:t.note})},
+  convQ:a=>{const t=M.tx[a.dataset.id],k=a.dataset.k;const lines=(t.L||[]).map(l=>({i:l.i,n:l.n,u:l.u||'',f:num(l.f)||1,q:num(l.q),p:num(l.p),c:l.i&&M.items[l.i]?r2(costOf(M.items[l.i])*(num(l.f)||1)):num(l.c),man:1,svc:l.i?0:1}));
+    const j=k==='issue'&&t.jid&&M.jobs[t.jid];openEd(k,{lv:t.lv||'r',pid:k==='issue'?null:t.pid,jid:j&&!j.del&&j.st!=='closed'?j.id:null,lines,note:t.note})},
   voidTx:async a=>{const t=M.tx[a.dataset.id];const rl=M.all.filter(r=>!r.void&&r.ref===t.id&&['sret','bret'].includes(r.k));
-    if(!(await ask(`إلغاء ${KINDS[t.k].t} #${t.no}؟ يُلغى أثرها على المخزون والحساب والصندوق، وتبقى ظاهرة في السجل.${rl.length?` ويُلغى معها ${rl.length===1?'المرتجع المرتبط بها':rl.length+' مرتجعات مرتبطة بها'} (${rl.map(r=>'#'+r.no).join('، ')}).`:''}`,'إلغاء',true)))return;
-    const now=Date.now();putMany([t,...rl].map(x=>['days',x.id,{...x,void:true,ed:now},x.doc]));toast(rl.length?`أُلغيت مع ${rl.length} مرتجع`:'أُلغيت')},
-  unvoid:a=>{const t=M.tx[a.dataset.id];put('days',t.id,{...t,void:false,ed:Date.now()},t.doc);toast('تمت الاستعادة')},
+    const over=t.k==='issue'&&t.jid?jobOver(t.jid,t.L,-1):[];
+    if(!(await ask(`إلغاء ${KINDS[t.k].t} #${t.no}؟ يُلغى أثرها على المخزون والحساب والصندوق، وتبقى ظاهرة في السجل.${rl.length?` ويُلغى معها ${rl.length===1?'المرتجع المرتبط بها':rl.length+' مرتجعات مرتبطة بها'} (${rl.map(r=>'#'+r.no).join('، ')}).`:''}${over.length?` تنبيه: بعد إلغائها تصبح الزوائد التي أعادتها الورشة أكثر من المصروف لهذا المشروع (${over.join('، ')})؛ ألغِ سند إرجاع الزوائد أيضاً أو عدّله.`:''}`,'إلغاء',true)))return;
+    const now=Date.now();putMany([t,...rl].map(x=>['days',x.id,{...x,void:true,vby:x===t?null:t.id,ed:now},x.doc]));toast(rl.length?`أُلغيت مع ${rl.length} مرتجع`:'أُلغيت')},
+  unvoid:a=>{const t=M.tx[a.dataset.id],o=t.ref&&M.tx[t.ref];if(o&&o.void)return toast(`استعد ${KINDS[o.k].t} #${o.no} أولاً`,'bad');
+    const rl=M.all.filter(r=>r.void&&r.vby===t.id),now=Date.now();putMany([t,...rl].map(x=>['days',x.id,{...x,void:false,vby:null,ed:now},x.doc]));toast(rl.length?`تمت الاستعادة مع ${rl.length} مرتجع`:'تمت الاستعادة')},
   poLow:()=>openEd('po',{lines:lowItems().map(it=>({i:it.id,n:it.n,u:it.u||'',q:sugg(it),p:costOf(it),c:costOf(it)}))}),
   dayShare:a=>dayShare(a.dataset.d),
   repShare:()=>repShare(),

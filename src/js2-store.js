@@ -93,7 +93,7 @@ function calc(){
   for(const id in M.items)st[id]=num(M.items[id].q0);
   for(const id in M.parties)bal[id]=num(M.parties[id].b0);
   for(const id in M.jobs)ja[id]={iss:0,ret:0,paid:0,disc:0,n:0,last:''};
-  for(const id in M.tx){const t=M.tx[id];if(!t||!t.k||!t.d)continue;
+  for(const id in M.tx){const t=M.tx[id];if(!t||!KINDS[t.k]||typeof t.d!=='string'||!t.d)continue;
     if((t.no||0)>(max[t.k]||0))max[t.k]=t.no;all.push(t);
     if(t.void)continue;list.push(t);const K=KINDS[t.k];if(!K)continue;
     if(K.s&&t.L)for(const l of t.L)if(l.i)st[l.i]=(st[l.i]||0)+K.s*bq(l);
@@ -121,6 +121,10 @@ function jobMat(jid){const m={};const txs=M.list.filter(t=>t.jid===jid).sort(byD
       if(out){r.iq+=bq(l);r.iv+=num(l.q)*num(l.p);r.cq+=num(l.q)*num(l.c)}else{r.rq+=bq(l);r.rv+=num(l.q)*num(l.p)}}}
   const rows=Object.values(m);for(const r of rows){r.nq=r3(r.iq-r.rq);r.p=r.iq?r.iv/r.iq:0;r.c=r.iq?r.cq/r.iq:0;r.nv=r2(r.iv-r.rv)}
   return {rows,txs}}
+function jobOver(jid,L,sg,excl){const rows=jobMat(jid).rows,d={};
+  if(excl)for(const l of excl.L||[]){const k=l.i||('~'+l.n);d[k]=(d[k]||0)-bq(l)}
+  for(const l of L||[]){const k=l.i||('~'+l.n);d[k]=(d[k]||0)+sg*bq(l)}
+  return rows.filter(r=>r.nq+(d[r.i||('~'+r.n)]||0)<-1e-9).map(r=>`${r.n}: ${fq(r.rq)} مرتجع`)}
 function stmt(id){const p=M.parties[id];let bal=num(p&&p.b0);const out=[];
   for(const t of M.list.filter(t=>t.pid===id).sort(byDate)){const e=eff(t);if(!e.dr&&!e.cr&&!KINDS[t.k].pay)continue;bal+=e.dr-e.cr;out.push({t,dr:e.dr,cr:e.cr,bal})}
   return out}

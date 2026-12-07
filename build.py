@@ -12,17 +12,26 @@ STAND=html.replace(OLD,'البيانات محفوظة في متصفح هذا ا�
 pathlib.Path('send/daftar-kahraba.html').write_text(STAND)
 # installable (PWA) build
 P=pathlib.Path('pwa');P.mkdir(exist_ok=True)
-head='<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#16171a">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="الياسين">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n'
-ph=STAND.replace('<title>',head+'<title>',1)
+head='<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#101217">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="الياسين">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n'
+GF='<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">\n'
+assert GF in STAND
+# الخط محلي في النسخة المثبّتة: لا انتظار لخوادم Google ويعمل دون إنترنت من أول مرة
+ph=STAND.replace(GF,'').replace('<style>\n','<style>\n'+(src/'fonts.css').read_text(),1).replace('<title>',head+'<title>',1)
+shutil.copytree('fonts',P/'fonts',dirs_exist_ok=True)
+FONTS=sorted('fonts/'+f.name for f in pathlib.Path('fonts').glob('*.woff2'))
 (P/'index.html').write_text(ph)
-(P/'manifest.webmanifest').write_text(json.dumps({"name":"الياسين — دفتر محل الكهرباء","short_name":"الياسين","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#16171a","theme_color":"#16171a",
- "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},ensure_ascii=False,indent=1))
-v=hashlib.sha1(ph.encode()).hexdigest()[:8]
-(P/'sw.js').write_text(f"""const V='kh-{v}',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+(P/'manifest.webmanifest').write_text(json.dumps({"name":"الياسين — دفتر محل الكهرباء","short_name":"الياسين","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#101217","theme_color":"#101217",
+ "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-mask.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},ensure_ascii=False,indent=1))
+v=hashlib.sha1(ph.encode()+(src/'fonts.css').read_bytes()).hexdigest()[:8]
+(P/'sw.js').write_text(f"""const V='kh-{v}',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-mask.png',{','.join(repr(f) for f in FONTS)}];
 self.addEventListener('install',e=>{{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)));self.skipWaiting()}});
 self.addEventListener('activate',e=>{{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))}});
 self.addEventListener('fetch',e=>{{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
-  if(u.origin===location.origin){{e.respondWith(fetch(r).then(x=>{{if(x.ok){{const c=x.clone();caches.open(V).then(z=>z.put(r,c))}}return x}}).catch(()=>caches.match(r,{{ignoreSearch:true}}).then(x=>x||caches.match('index.html'))));return}}
+  if(u.origin===location.origin){{e.respondWith(caches.open(V).then(async c=>{{
+    const net=fetch(r).then(x=>{{if(x.ok)c.put(r,x.clone());return x}});
+    const old=await c.match(r,{{ignoreSearch:true}})||(r.mode==='navigate'?await c.match('index.html'):null);
+    if(!old)return net.catch(()=>c.match('index.html'));
+    return Promise.race([net.catch(()=>old),new Promise(ok=>setTimeout(()=>ok(old),3000))])}}));return}}
   if(/fonts\\.(googleapis|gstatic)\\.com$/.test(u.hostname))e.respondWith(caches.match(r).then(x=>x||fetch(r).then(y=>{{const c=y.clone();caches.open(V).then(z=>z.put(r,c));return y}})))}});
 """)
 from PIL import Image,ImageDraw
@@ -32,4 +41,10 @@ for n in (192,512):
   c=lambda x,y:(n/2+(x-16)*s*0.62,n/2+(y-16)*s*0.62)
   d.polygon([c(*p) for p in [(18,5),(9,18),(15,18),(13,27),(23,13),(17,13)]],fill='#101217')
   im.save(P/f'icon-{n}.png')
+# أيقونة «قابلة للقص» بهامش أكبر: لا تُقطع زواياها في أندرويد
+n=512;im=Image.new('RGB',(n,n),'#101217');d=ImageDraw.Draw(im);s=n/32;m=n*0.27
+d.rounded_rectangle([m,m,n-m,n-m],radius=n*0.1,fill='#e3b23c')
+c=lambda x,y:(n/2+(x-16)*s*0.46,n/2+(y-16)*s*0.46)
+d.polygon([c(*p) for p in [(18,5),(9,18),(15,18),(13,27),(23,13),(17,13)]],fill='#101217')
+im.save(P/'icon-mask.png')
 print(len(html),'bytes; pwa',v)

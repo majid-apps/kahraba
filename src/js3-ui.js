@@ -118,7 +118,7 @@ function editItem(id,preset={},cb){
     if(it.k){const d=M.itemList.find(x=>x.id!==it.id&&x.k&&norm(x.k)===norm(it.k));if(d)return toast(`الكود مستعمل لـ«${d.n}»`,'bad')}
     if(!id&&M.itemList.some(x=>norm(x.n)===norm(it.n)))toast('تنبيه: توجد مادة بالاسم نفسه');
     it.at=Date.now();put('cat',it.id,it);done(m);toast('تم حفظ المادة');cb&&cb(it.id)};
-  if(id)$('#itdel',m).onclick=async()=>{if(!(await ask(`حذف «${it.n}» من قائمة المواد؟ تبقى في الفواتير القديمة.`,'حذف',true)))return;put('cat',id,{...it,del:true});done(m)};
+  if(id)$('#itdel',m).onclick=async()=>{const sq=r3(M.stock[id]||0);if(!(await ask(`حذف «${it.n}» من قائمة المواد؟ تبقى في الفواتير القديمة.${sq?` في المخزون منها ${fq(sq)} ${it.u||''} ستخرج من الجرد والتقارير.`:''}`,'حذف',true)))return;put('cat',id,{...it,del:true});done(m)};
 }
 function itemMoves(id){const it=M.items[id];let bal=num(it.q0);const rows=[];
   for(const t of M.list.filter(t=>KINDS[t.k]&&KINDS[t.k].s&&t.L&&t.L.some(l=>l.i===id)).sort(byDate)){

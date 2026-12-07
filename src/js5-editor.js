@@ -54,7 +54,7 @@ function addItem(id){const ed=ui.ed,it=M.items[id];if(!ed||!it)return;
   ed.q='';ed.sel=0;const q=$('#ed-q');if(q)q.value='';drawLines();$('#ed-res').innerHTML=resHtml();saveDraft();
   const ln=$(`.ln[data-i="${i}"]`);if(ln){ln.scrollIntoView({block:'nearest'});if(ed.k==='adj'){const a=ln.querySelector('input');a&&a.select()}}
   if(q&&matchMedia('(min-width:900px)').matches&&ed.k!=='adj')q.focus()}
-function warnTxt(l){const k=ui.ed.k;if(l.max!=null&&num(l.q)>l.max+1e-9)return `أكثر من المسموح (${fq(l.max)})`;
+function warnTxt(l){const k=ui.ed.k;if(l.rqu)return `طلبتها الورشة بـ«${l.rqu}» وهي هنا بـ«${l.u||'قطعة'}»: راجع الكمية`;if(l.max!=null&&num(l.q)>l.max+1e-9)return `أكثر من المسموح (${fq(l.max)})`;
   if(KINDS[k].s<0&&l.i){const st=(M.stock[l.i]||0)+origQty(l.i),need=ui.ed.L.filter(x=>x.i===l.i).reduce((s,x)=>s+bq(x),0);if(need>st+1e-9)return `المخزون ${fq(st)} ${(M.items[l.i]||{}).u||''} فقط`}return ''}
 function origQty(i){const t=ui.ed.id&&M.tx[ui.ed.id];if(!t||t.k!==ui.ed.k)return 0;return (t.L||[]).filter(l=>l.i===i).reduce((s,l)=>s+bq(l),0)}
 const adjTxt=l=>{const q=num(l.q);return q?`<span class="${q>0?'pos':'neg'}">${q>0?'+':''}${fq(q)}</span>`:'<span class="mute">مطابق</span>'};
@@ -123,6 +123,10 @@ async function edSave(){const ed=ui.ed,K=KINDS[ed.k];
   if(K.pay&&c.tot-paid>0.009&&!ed.pid)return toast(ed.k==='sale'?'اختر الزبون ليُسجَّل الباقي ديناً عليه، أو اجعل المدفوع كاملاً':'اختر الحساب ليُسجَّل الباقي عليه','bad');
   if(c.tot<0&&ed.k!=='adj')return toast('الخصم أكبر من المجموع','bad');
   const old=ed.id&&M.tx[ed.id];
+  if(old&&old.k==='sale'){const back={},now={};for(const r of M.list)if(r.k==='sret'&&r.ref===old.id)for(const l of r.L||[]){const k=l.i||l.n;back[k]=(back[k]||0)+bq(l)}
+    for(const l of L){const k=l.i||l.n;now[k]=(now[k]||0)+bq(l)}const bad=Object.keys(back).find(k=>(now[k]||0)<back[k]-1e-9);
+    if(bad)return toast(`أُرجع من «${(M.items[bad]||{}).n||bad}» ${fq(back[bad])} من هذه الفاتورة، فلا تقل كميتها عن ذلك. عدّل المرتجع أو ألغه أولاً.`,'bad')}
+  if(old&&old.k==='issue'&&old.jid){const over=jobOver(old.jid,ed.jid===old.jid?L:[],1,old);if(over.length&&!(await ask(`بعد هذا التعديل تصبح الزوائد التي أعادتها الورشة أكثر من المصروف (${over.join('، ')}). الحفظ على كل حال؟`,'حفظ')))return}
   const t={id:ed.id||uid(),k:ed.k,no:old?old.no:(M.max[ed.k]||0)+1,d:(ed.d||tstr()).slice(0,16),doc:old?old.doc:pickDoc(),pid:ed.pid||null,jid:ed.jid||null,lv:ed.lv||null,
     L:L.map(l=>({i:l.i||null,n:String(l.n||'').trim(),u:l.u||'',f:num(l.f)||1,q:r3(num(l.q)),p:r2(num(l.p)),c:r2(num(l.c))})),
     disc:r2(c.disc),tot:c.tot,paid:r2(paid),pm:K.pay?ed.pm:null,note:String(ed.note||'').trim(),ref:ed.ref||null,rq:ed.rq||(old&&old.rq)||null,void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};

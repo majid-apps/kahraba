@@ -8,8 +8,11 @@ table{width:100%;border-collapse:collapse;margin:6px 0}th,td{padding:4px 3px;bor
 @media print{.np{display:none}@page{${a4?'size:A4;margin:12mm':'size:80mm auto;margin:3mm'}}}</style></head><body><div class="np"><button onclick="print()">طباعة</button></div>${inner}</body></html>`}
 async function printDoc(name,title,inner){const html=docHtml(title,inner);
   if(window.claude&&typeof window.claude.use==='function'){if(await saveFile(name+'.html',html))toast('تم حفظ الملف. افتحه واضغط «طباعة».');return}
-  let w=null;try{w=window.open(URL.createObjectURL(new Blob([html],{type:'text/html'})))}catch(e){}
-  if(!w){$('#print').innerHTML=inner;window.print()}}
+  const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  let w=null;if(!app)try{w=window.open(URL.createObjectURL(new Blob([html],{type:'text/html'})))}catch(e){}
+  if(!w)printHere(inner)}
+/* الطباعة داخل الصفحة نفسها: للبرنامج المثبّت على الجوال حيث لا تُفتح نافذة جديدة */
+function printHere(inner){const a4=M.set.paper==='A4';$('#print').innerHTML=`<style>@page{${a4?'size:A4;margin:12mm':'size:80mm auto;margin:3mm'}}</style><div class="${a4?'a4':'r80'}">${inner}</div>`;window.print()}
 const LOGO='<svg width="34" height="34" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#111"/><path d="M18 5 9 18h6l-2 9 10-14h-6l1-8z" fill="#e3b23c"/></svg>';
 const shopHead=()=>`<div class="c">${LOGO}</div><h1>${esc(M.set.name||DEF.name)}</h1>${M.set.tag?`<div class="c m">${esc(M.set.tag)}</div>`:''}<div class="c m">${esc([M.set.phone,M.set.addr].filter(Boolean).join(' · '))}</div><hr>`;
 function txInner(t){const K=KINDS[t.k],p=M.parties[t.pid],j=M.jobs[t.jid];
