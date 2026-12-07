@@ -1,0 +1,144 @@
+/* ---------- التخزين: سحابة Claude (db) أو هذا الجهاز ---------- */
+const BK={cat:16,ppl:8,jobs:4};
+const FLD={cat:'i',ppl:'p',jobs:'j',days:'t',meta:'s'};
+const COLS=['meta','cat','ppl','jobs','days'];
+const OUTK='kh:out',DEADK='kh:dead',DRAFTK='kh:draft',LOCALK='kh:local';
+const S={mode:'loading',db:null,remote:{},merged:{},out:[],dead:[],busy:false,retry:0,err:'',loaded:new Set(),fresh:new Set(),unsub:{},slow:false};
+const pathOf=(col,key,docId)=>col==='days'?'days/'+docId:col==='meta'?'meta/settings':`${col}/b${h32(String(key))%BK[col]}`;
+function applyOp(docs,op){const d={...(docs[op.path]||{})};d[op.f]={...(d[op.f]||{}),[op.k]:op.v};docs[op.path]=d}
+
+const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('daftar-kahraba',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
+  async set(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}};
+let slBusy=false,slDirty=false;
+async function saveLocal(){if(slBusy){slDirty=true;return}slBusy=true;
+  try{do{slDirty=false;try{await IDB.set('remote',S.remote)}catch(e){if(!LS.set(LOCALK,S.remote)){toast('تعذّر الحفظ على هذا الجهاز','bad');break}}}while(slDirty)}finally{slBusy=false}}
+
+/* كل كتابة = مفتاح داخل مستند مجمّع؛ الدمج بالمفتاح يمنع ضياع كتابات جهازين معاً */
+function putMany(list,sort){
+  const ops=list.map(([col,key,val,docId])=>({path:pathOf(col,key,docId),f:FLD[col],k:String(key),v:val}));
+  if(sort)ops.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  if(S.mode==='cloud'){S.out.push(...ops);LS.set(OUTK,S.out);flush()}
+  else{for(const op of ops)applyOp(S.remote,op);saveLocal()}
+  rebuild(true);
+}
+const put=(col,key,val,docId)=>putMany([[col,key,val,docId]]);
+
+async function writeDoc(path,pay){const ref=S.db.doc(path);
+  try{await ref.update(pay)}
+  catch(e){if(e&&e.code==='invalid_argument'){let g;try{g=await ref.get()}catch(_){throw e}if(!g.exists){await ref.set(pay);return}}throw e}}
+async function flush(){
+  if(S.busy||!S.db)return;
+  if(!S.out.length){syncBadge();return}
+  S.busy=true;syncBadge();
+  try{
+    while(S.out.length){
+      const path=S.out[0].path;let n=0,size=0;const pay={};
+      while(n<S.out.length&&S.out[n].path===path&&size<120000){const o=S.out[n];(pay[o.f]||(pay[o.f]={}))[o.k]=o.v;size+=JSON.stringify(o.v).length+40;n++}
+      try{await writeDoc(path,pay)}
+      catch(e){const c=e&&e.code;
+        if(c==='invalid_argument'||c==='transform_error'){S.dead.push(...S.out.slice(0,n));LS.set(DEADK,S.dead);toast('تعذّر حفظ عملية في السحابة؛ نسختها محفوظة في الإعدادات','bad')}
+        else throw e}
+      S.out.splice(0,n);LS.set(OUTK,S.out);S.retry=0;S.err='';
+    }
+  }catch(e){S.err=(e&&e.code)||'error';S.retry=Math.min(S.retry+1,6);
+    if(S.err==='quota_exceeded')toast('امتلأت مساحة التخزين السحابية','bad');
+    setTimeout(flush,[2,4,8,15,30,60][S.retry-1]*1000)}
+  finally{S.busy=false;syncBadge()}
+}
+function sub(c){
+  try{S.unsub[c]&&S.unsub[c]()}catch(e){}
+  S.unsub[c]=S.db.collection(c).onSnapshot(snap=>{
+    for(const ch of snap.docChanges()){const p=c+'/'+ch.doc.id;if(ch.type==='removed')delete S.remote[p];else S.remote[p]=ch.doc.data()}
+    const first=S.loaded.size<COLS.length;S.loaded.add(c);if(!snap.metadata.fromCache)S.fresh.add(c);
+    rebuild(first&&S.loaded.size===COLS.length);
+  },e=>{S.err=(e&&e.code)||'error';syncBadge();if(!e||e.code==='unavailable')setTimeout(()=>sub(c),5000)});
+}
+function syncBadge(){const el=$('#sync');if(!el)return;let c='',t='';
+  if(S.mode==='loading'){c='wait';t='جارٍ التحميل…'}
+  else if(S.mode==='local'){c='wait';t='على هذا الجهاز'}
+  else if(S.out.length){c=S.err?'err':'wait';t=S.err?`غير متصل · ${S.out.length} بانتظار الحفظ`:'جارٍ الحفظ…'}
+  else if(S.loaded.size<COLS.length){c=S.slow?'err':'wait';t=S.slow?'تعذّر الوصول للبيانات':'جارٍ التحميل…'}
+  else{c='ok';t='محفوظ'}
+  el.className='sync '+c;el.lastElementChild.textContent=t}
+
+/* ---------- بناء النموذج والحسابات ---------- */
+let rbT=0;
+function rebuild(now){clearTimeout(rbT);if(now)doRebuild();else rbT=setTimeout(doRebuild,40)}
+function doRebuild(){
+  const docs={...S.remote};if(S.mode==='cloud')for(const op of S.out)applyOp(docs,op);
+  S.merged=docs;
+  const m={items:{},parties:{},jobs:{},tx:{},set:{...DEF}};
+  for(const p in docs){const d=docs[p];if(!d)continue;const c=p.slice(0,p.indexOf('/'));
+    if(c==='cat')Object.assign(m.items,d.i);else if(c==='ppl')Object.assign(m.parties,d.p);
+    else if(c==='jobs')Object.assign(m.jobs,d.j);else if(c==='days')Object.assign(m.tx,d.t);
+    else if(p==='meta/settings')for(const k in d.s||{})if(d.s[k]!=null)m.set[k]=d.s[k]}
+  M=m;calc();afterData();
+}
+function eff(t){const tot=num(t.tot),paid=num(t.paid),amt=num(t.amt);
+  switch(t.k){case 'sale':case 'issue':return {dr:tot,cr:paid};
+    case 'sret':case 'wret':return {dr:paid,cr:tot};
+    case 'buy':return {dr:paid,cr:tot};case 'bret':return {dr:tot,cr:paid};
+    case 'rcpt':return {dr:0,cr:amt};case 'pay':return {dr:amt,cr:0};
+    default:return {dr:0,cr:0}}}
+function cashOf(t){if(t.void)return 0;const cashy=(t.pm||'cash')==='cash';const paid=cashy?num(t.paid):0,amt=num(t.amt);
+  switch(t.k){case 'sale':case 'issue':case 'bret':return paid;case 'sret':case 'wret':case 'buy':return -paid;
+    case 'rcpt':return cashy?amt:0;case 'pay':return cashy?-amt:0;case 'exp':return -amt;case 'cash':return t.dir==='out'?-amt:amt;default:return 0}}
+const txAmount=t=>['rcpt','pay','exp','cash'].includes(t.k)?num(t.amt):num(t.tot);
+const byDate=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.at||0)-(b.at||0);
+function calc(){
+  const st={},bal={},max={},ja={},list=[],all=[];let cash=num(M.set.cash0);
+  for(const id in M.items)st[id]=num(M.items[id].q0);
+  for(const id in M.parties)bal[id]=num(M.parties[id].b0);
+  for(const id in M.jobs)ja[id]={iss:0,ret:0,paid:0,disc:0,n:0,last:''};
+  for(const id in M.tx){const t=M.tx[id];if(!t||!t.k||!t.d)continue;
+    if((t.no||0)>(max[t.k]||0))max[t.k]=t.no;all.push(t);
+    if(t.void)continue;list.push(t);const K=KINDS[t.k];if(!K)continue;
+    if(K.s&&t.L)for(const l of t.L)if(l.i)st[l.i]=(st[l.i]||0)+K.s*bq(l);
+    if(t.pid){const e=eff(t);bal[t.pid]=(bal[t.pid]||0)+e.dr-e.cr}
+    cash+=cashOf(t);
+    const a=t.jid&&ja[t.jid];
+    if(a){a.n++;if(t.d>a.last)a.last=t.d;
+      if(t.k==='issue'){a.iss+=num(t.tot);a.paid+=num(t.paid)}
+      else if(t.k==='wret'){a.ret+=num(t.tot);a.paid-=num(t.paid)}
+      else if(t.k==='rcpt'){if(t.pm==='disc')a.disc+=num(t.amt);else a.paid+=num(t.amt)}
+      else if(t.k==='pay')a.paid-=num(t.amt)}
+  }
+  const desc=(a,b)=>-byDate(a,b);list.sort(desc);all.sort(desc);
+  M.stock=st;M.bal=bal;M.cash=r2(cash);M.max=max;M.ja=ja;M.list=list;M.all=all;
+  M.itemList=Object.values(M.items).filter(x=>x&&x.id&&!x.del).sort((a,b)=>String(a.n).localeCompare(String(b.n),'ar'));
+  M.sx={};for(const it of M.itemList)M.sx[it.id]=norm(`${it.n} ${it.k||''} ${it.c||''}`);
+  M.partyList=Object.values(M.parties).filter(x=>x&&x.id&&!x.del).sort((a,b)=>String(a.n).localeCompare(String(b.n),'ar'));
+  M.jobList=Object.values(M.jobs).filter(x=>x&&x.id&&!x.del).sort((a,b)=>(b.d||'').localeCompare(a.d||'')||String(a.n).localeCompare(String(b.n),'ar'));
+}
+const jobRem=id=>{const a=M.ja[id]||{iss:0,ret:0,paid:0,disc:0};return r2(a.iss-a.ret-a.paid-a.disc)};
+function pickDoc(){const base=dstr();for(let i=1;i<60;i++){const id=i===1?base:base+'.'+i;const d=S.merged['days/'+id];if(!d||JSON.stringify(d).length<180000)return id}return base+'.'+Date.now()}
+function jobMat(jid){const m={};const txs=M.list.filter(t=>t.jid===jid).sort(byDate);
+  for(const t of txs){if(t.k!=='issue'&&t.k!=='wret')continue;const out=t.k==='issue';
+    for(const l of t.L||[]){const key=l.i||('~'+l.n);const it=l.i&&M.items[l.i];const r=m[key]||(m[key]={i:l.i,n:it?it.n:l.n,u:it?it.u:l.u,iq:0,iv:0,rq:0,rv:0,cq:0});
+      if(out){r.iq+=bq(l);r.iv+=num(l.q)*num(l.p);r.cq+=num(l.q)*num(l.c)}else{r.rq+=bq(l);r.rv+=num(l.q)*num(l.p)}}}
+  const rows=Object.values(m);for(const r of rows){r.nq=r3(r.iq-r.rq);r.p=r.iq?r.iv/r.iq:0;r.c=r.iq?r.cq/r.iq:0;r.nv=r2(r.iv-r.rv)}
+  return {rows,txs}}
+function stmt(id){const p=M.parties[id];let bal=num(p&&p.b0);const out=[];
+  for(const t of M.list.filter(t=>t.pid===id).sort(byDate)){const e=eff(t);if(!e.dr&&!e.cr&&!KINDS[t.k].pay)continue;bal+=e.dr-e.cr;out.push({t,dr:e.dr,cr:e.cr,bal})}
+  return out}
+function agg(from,to){
+  const r={rev:0,cogs:0,gp:0,exp:0,cnt:0,ret:0,disc:0,other:0,ch:{r:0,w:0,j:0},cat:{},item:{},expc:{},cin:0,cout:0,days:{}};
+  for(const t of M.list){const d=t.d.slice(0,10);if(d<from||d>to)continue;const k=t.k;
+    if(k==='sale'||k==='issue'||k==='sret'||k==='wret'){
+      const sg=(k==='sale'||k==='issue')?1:-1,tot=num(t.tot);
+      r.rev+=sg*tot;if(sg>0)r.cnt++;else r.ret+=tot;
+      const ch=(k==='issue'||k==='wret')?'j':(t.lv||'r');r.ch[ch]=(r.ch[ch]||0)+sg*tot;
+      r.days[d]=(r.days[d]||0)+sg*tot;
+      const gross=(t.L||[]).reduce((s,l)=>s+num(l.q)*num(l.p),0),f=gross?tot/gross:1;
+      for(const l of t.L||[]){const lv=num(l.q)*num(l.p)*f,lc=l.i?num(l.q)*num(l.c):0;r.cogs+=sg*lc;
+        const it=l.i&&M.items[l.i];const c=it?(it.c||'أخرى'):(l.i?'أخرى':'خدمات وأجور');
+        const cc=r.cat[c]||(r.cat[c]={v:0,p:0});cc.v+=sg*lv;cc.p+=sg*(lv-lc);
+        const key=l.i||('~'+l.n);const ii=r.item[key]||(r.item[key]={n:it?it.n:l.n,u:it?it.u:l.u,q:0,v:0,p:0});ii.q+=sg*bq(l);ii.v+=sg*lv;ii.p+=sg*(lv-lc)}
+    }else if(k==='rcpt'&&t.pm==='disc'){r.disc+=num(t.amt);r.rev-=num(t.amt);r.days[d]=(r.days[d]||0)-num(t.amt)}
+    else if(k==='pay'&&t.pm==='disc')r.other+=num(t.amt);
+    else if(k==='exp'){r.exp+=num(t.amt);const c=t.ec||'أخرى';r.expc[c]=(r.expc[c]||0)+num(t.amt)}
+    const c=cashOf(t);if(c>0)r.cin+=c;else r.cout-=c}
+  r.gp=r.rev-r.cogs+r.other;r.net=r.gp-r.exp;return r}
+const lowItems=()=>M.itemList.filter(it=>num(it.min)>0&&(M.stock[it.id]||0)<=num(it.min));
+const sugg=it=>Math.max(1,Math.ceil(num(it.min)*2-(M.stock[it.id]||0)));

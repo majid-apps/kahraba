@@ -1,0 +1,36 @@
+const {chromium}=require('playwright');
+const D='/tmp/claude-0/s/456348499498/scratchpad/kahraba/';
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},colorScheme:'dark'});
+const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push('PAGEERR '+e.message));
+await p.route('**/fonts.g*/**',r=>r.abort());
+await p.goto('file://'+D+'out/index.html#items');await p.waitForTimeout(400);
+await p.click('[data-act=itemNew]');const m='#modals ';
+await p.fill(m+'[name=n]','شريط 2.5 مم');await p.fill(m+'[name=u]','متر');await p.fill(m+'[name=cost]','1000');await p.fill(m+'[name=pr]','1500');await p.fill(m+'[name=pw]','1300');await p.fill(m+'[name=pj]','1400');
+await p.fill(m+'[name=q0]','500');await p.click(m+'summary');await p.fill(m+'[name=u2]','لفة');await p.fill(m+'[name=f2]','100');await p.fill(m+'[name=pr2]','140000');
+await p.screenshot({path:D+'test/30-item-u2-dark.png',fullPage:true});
+await p.click(m+'form button.pri');await p.waitForTimeout(200);
+// sale: 1 roll + 20 m
+await p.goto('file://'+D+'out/index.html#sell');await p.waitForTimeout(200);
+await p.fill('#ed-q','شريط');await p.press('#ed-q','Enter');await p.click('[data-act=unit][data-i="0"]');
+await p.fill('#ed-q','شريط');await p.press('#ed-q','Enter');await p.fill('input[data-in=q][data-i="1"]','20');await p.waitForTimeout(100);
+console.log('sale total:',await p.textContent('#t-tot'));
+await p.screenshot({path:D+'test/31-sale-u2-dark.png',fullPage:true});
+await p.click('[data-act=edSave]');await p.waitForTimeout(300);await p.click('#modals [data-x]');
+await p.goto('file://'+D+'out/index.html#items');await p.waitForTimeout(200);console.log('stock after sale:',await p.textContent('#il tbody tr td:nth-child(2)'));
+// job: issue 2 rolls at workshop price, return 30 m
+await p.goto('file://'+D+'out/index.html#jobs');await p.waitForTimeout(200);
+await p.click('[data-act=jobNew]');await p.fill('#modals [name=n]','محل الحلاق');await p.click('#jw');await p.fill('#pp-q','ورشة 1');await p.click('#pp-new');await p.click('#modals .mback:last-child form button.pri');await p.waitForTimeout(100);await p.click('#modals form button.pri');await p.waitForTimeout(200);
+await p.click('[data-act=new][data-k=issue]');await p.waitForTimeout(200);
+await p.fill('#ed-q','شريط');await p.press('#ed-q','Enter');await p.click('[data-act=unit][data-i="0"]');await p.fill('input[data-in=q][data-i="0"]','2');await p.waitForTimeout(80);
+console.log('issue total:',await p.textContent('#t-tot'));
+await p.click('[data-act=edSave]');await p.waitForTimeout(300);await p.click('#modals [data-x]');
+await p.click('[data-act=new][data-k=wret]');await p.waitForTimeout(200);
+console.log('wret line info:',await p.textContent('#ed-lines .ln small'));
+await p.fill('input[data-in=q][data-i="0"]','30');await p.click('[data-act=edSave]');await p.waitForTimeout(300);await p.click('#modals [data-x]');
+console.log('job kpis:',await p.evaluate(()=>[...document.querySelectorAll('.kpi')].map(k=>k.innerText.replace(/\n/g,' '))));
+console.log('job table:',await p.evaluate(()=>[...document.querySelectorAll('main table tbody tr')].map(r=>r.innerText.replace(/\s+/g,' '))));
+console.log('profit line:',await p.evaluate(()=>[...document.querySelectorAll('main p.mute')].map(x=>x.innerText).filter(t=>t.includes('ربح'))));
+await p.screenshot({path:D+'test/32-job-dark.png',fullPage:true});
+await p.goto('file://'+D+'out/index.html#items');await p.waitForTimeout(200);console.log('stock end:',await p.textContent('#il tbody tr td:nth-child(2)'));
+await p.goto('file://'+D+'out/index.html#home');await p.waitForTimeout(200);await p.screenshot({path:D+'test/33-home-dark.png'});
+console.log('ERRORS:',errs);await b.close()})();

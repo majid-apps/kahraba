@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');const D='/tmp/claude-0/s/456348499498/scratchpad/kahraba/';
+(async()=>{const b=await chromium.launch();const p=await (await b.newContext({viewport:{width:390,height:844}})).newPage();
+p.on('pageerror',x=>console.log('ERR',x.message));await p.route('**/fonts.g*/**',r=>r.abort());
+await p.goto('file://'+D+'out/index.html#items');await p.waitForTimeout(400);
+await p.click('[data-act=itemNew]');await p.fill('#modals [name=n]','قاطع 16');await p.fill('#modals [name=q0]','50');await p.click('#modals form button.pri');await p.waitForTimeout(150);
+await p.click('[data-act=itemsMenu]');await p.click('#modals [data-act=new][data-k=adj]');await p.waitForTimeout(200);
+console.log('hash',await p.evaluate(()=>location.hash),'h1',await p.textContent('main h1'));
+await p.fill('#ed-q','قاطع 16');await p.press('#ed-q','Enter');await p.waitForTimeout(100);
+console.log('lines',await p.evaluate(()=>document.querySelectorAll('#ed-lines .ln').length));
+await p.fill('input[data-in=act][data-i="0"]','40');await p.waitForTimeout(50);console.log('adj txt',await p.textContent('#lt0'));
+await p.click('[data-act=edSave]');await p.waitForTimeout(300);console.log('toast',await p.textContent('#toast'),'modal',await p.evaluate(()=>document.querySelector('#modals')?.innerText.slice(0,120)));
+await b.close()})();
