@@ -1838,7 +1838,8 @@ async function aiCall(path,body,key,ms=90000){const ctl=new AbortController(),tm
     const E=j.error||{},m=String(E.message||''),all=m+' '+JSON.stringify(E.details||'');
     const err=new Error(/location is not supported/i.test(m)?'Gemini غير متاح من موقعك الحالي':
       /API.key.not.valid|API_KEY_INVALID|API_KEY_EXPIRED/i.test(all)||r.status===401?'مفتاح Gemini غير صحيح: انسخه كاملاً من جديد':
-      r.status===403?'المفتاح لا يملك صلاحية Gemini: أنشئ مفتاحاً جديداً من الرابط':
+      /free tier is not available/i.test(m)?'Google لا تتيح الاستعمال المجاني لـGemini لهذا الحساب، وتطلب تفعيل الدفع في aistudio.google.com/billing':
+      r.status===403?`رفضت Google استعمال هذا المفتاح (${m.slice(0,140)||403})`:
       r.status===429?'انتهى الحد المسموح من Gemini الآن: حاول بعد دقيقة، أو غداً إن انتهى حد اليوم':
       r.status===404?'نموذج Gemini غير موجود':r.status>=500?'Gemini مشغول الآن: حاول بعد قليل':`تعذّرت القراءة بـGemini (${r.status}${m?': '+m.slice(0,90):''})`);
     err.code=r.status;throw err}
@@ -1869,13 +1870,16 @@ function aiPrompt(){const names=M.itemList.map(it=>String(it.n||'').trim()).filt
 - item: من «مواد المحل» أدناه الاسم المطابق حرفياً إن كنت متأكداً أنه المادة نفسها، وإلا "".
 - unclear: true إن كان في السطر كلمة أو رقم غير مقروء أو مشكوك فيه.
 لا تُخرج سطور المجموع والمدفوع والباقي والخصم والعنوان والهاتف، ولا تخترع ما ليس مكتوباً. invoice_total: مجموع المواد المكتوب في الفاتورة قبل أي خصم، و0 إن لم يُكتب.${names.length?'\nمواد المحل:\n'+names.join('\n'):''}`}
-async function aiRead(file){const key=aiKey();let list=await aiModels(key),fresh=false,err=null,j=null;const tried=new Set();
+// طلب إلى نماذج المفتاح بالترتيب: انتهاء حدّ نموذج أو انشغاله ينقل إلى التالي، وغير ذلك (المفتاح، الحساب، الموقع) يوقف
+async function aiTry(key,body){let list=await aiModels(key),fresh=false,err=null;const tried=new Set();
+  for(let n=0;n<4;n++){const model=list.find(m=>!tried.has(m));if(!model)break;tried.add(model);
+    try{return {j:await aiCall(`models/${model}:generateContent`,body,key),model}}
+    catch(e){err=e;if(e.code===404){if(!fresh){fresh=true;list=await aiModels(key,true)}}else if(!(e.code===429||e.code>=500))throw e}}
+  throw err||new Error('لم أجد نموذج Gemini مناسباً لهذا المفتاح')}
+async function aiRead(file){const key=aiKey();
   const body={contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:await aiImage(file)}},{text:aiPrompt()}]}],
     generationConfig:{responseMimeType:'application/json',responseSchema:AI_SCHEMA}};
-  for(let n=0;n<4&&!j;n++){const model=list.find(m=>!tried.has(m));if(!model)break;tried.add(model);
-    try{j=await aiCall(`models/${model}:generateContent`,body,key)}
-    catch(e){err=e;if(e.code===404){if(!fresh){fresh=true;list=await aiModels(key,true)}}else if(!(e.code===429||e.code>=500))throw e}}
-  if(!j)throw err||new Error('لم أجد نموذج Gemini مناسباً لهذا المفتاح');
+  const {j}=await aiTry(key,body);
   const c=(j.candidates||[])[0],tx=c&&c.content&&(c.content.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
   if(!tx)throw new Error(j.promptFeedback&&j.promptFeedback.blockReason?'رفض Gemini قراءة الصورة':'لم يُرجع Gemini نتيجة');
   let o;try{o=JSON.parse(tx)}catch(e){throw new Error('ردّ Gemini غير مكتمل: أعد المحاولة')}
@@ -1899,7 +1903,9 @@ function aiKeyBind(root,after){const inp=$('.ai-k',root),st=$('.ai-st',root);
     const b=e.target.closest('.ai-save');if(!b)return;const k=inp.value.replace(/\s+/g,'');
     if(!/^[\w.-]{20,200}$/.test(k)){st.textContent='الصق المفتاح كاملاً كما نسخته';return}
     b.disabled=true;st.textContent='تجربة المفتاح…';
-    try{const m=(await aiModels(k,true))[0];LS.set('kh:gk',k);inp.value='';st.innerHTML=`✓ يعمل (${esc(m)}): تصوير الفاتورة يقرأ الآن المطبوعة وخط اليد. <button type="button" class="lnk ai-del">إزالة المفتاح</button>`;after&&after(true)}
+    try{let m=(await aiModels(k,true))[0],note='';
+      try{m=(await aiTry(k,{contents:[{role:'user',parts:[{text:'اكتب كلمة واحدة: نعم'}]}]})).model}catch(e){if(e.code!==429)throw e;note=' انتهى حد اليوم الآن، فيعمل لاحقاً.'}
+      LS.set('kh:gk',k);inp.value='';st.innerHTML=`✓ يعمل (${esc(m)}): تصوير الفاتورة يقرأ الآن المطبوعة وخط اليد.${note} <button type="button" class="lnk ai-del">إزالة المفتاح</button>`;after&&after(true)}
     catch(e){st.textContent=e.message||String(e)}finally{b.disabled=false}})}
 // الرابط المباشر …/#ai يفتح الإعدادات عند قسم Gemini، وخانة المفتاح جاهزة للصق إن لم يكن مفعّلاً
 function aiGo(){const e=$('#ai');if(!e||e.hidden)return;const t=$('.top');
