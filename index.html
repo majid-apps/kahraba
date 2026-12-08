@@ -1423,9 +1423,9 @@ async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
     if(SY.on){SY.retry=Math.min(SY.retry+1,6);SY.tm=setTimeout(sySync,[5,10,20,40,60,120][SY.retry-1]*1000)}}
   finally{SY.busy=false;SY.prog='';if(changed)rebuild(true);syncBadge();if(ui.view==='settings'&&!ui.ed)syPanel();if(SY.again&&SY.on)setTimeout(sySync,0)}}
 
-/* how: up = أول جهاز يرفع كل شيء، merge = جوال عنده بيانات ينضم (بيانات المحل تغلب)، none = لا شيء محلي */
+/* how: up = أول جهاز يرفع كل شيء، merge = جوال عنده بيانات ينضم (بيانات المحل تغلب)، none = لا شيء محلي إلا مفتاح Gemini (بوقت 0 فمفتاح المحل يغلبه) */
 async function syOn(secret,how){const d=await syDerive(secret);
-  Object.assign(SY,{on:true,secret,auth:d.auth,key:d.key,since:0,err:'',retry:0,last:0,ok:true,out:how==='up'?syAll(0):[],merge:how==='merge'});
+  Object.assign(SY,{on:true,secret,auth:d.auth,key:d.key,since:0,err:'',retry:0,last:0,ok:true,out:how==='merge'?[]:syAll(0),merge:how==='merge'});
   await saveLocal();syncBadge();sySync()}
 function syOff(){clearTimeout(SY.tm);clearTimeout(syKT);Object.assign(SY,{on:false,secret:'',auth:'',key:null,since:0,out:[],merge:false,err:'',retry:0,last:0});saveLocal();syncBadge();if(ui.view==='settings')render()}
 async function syLoad(st){if(!st||typeof st.secret!=='string'||!syCan())return;
@@ -1472,7 +1472,7 @@ async function syJoin(){const secret=SY.join;SY.join='';if(!secret)return;
   m.querySelectorAll('[data-j]').forEach(b=>b.onclick=async()=>{const how=b.dataset.j;b.disabled=true;let d;
     try{d=await syDerive(secret);await syCall('kh_open',{p_key:d.auth,p_create:false})}
     catch(e){b.disabled=false;return toast(e&&e.code==='none'?'الرابط غير صحيح أو أُوقفت مزامنة هذا المحل':syErrTxt(e&&e.code),'bad')}
-    if(how==='replace'){if(!(await saveFile(`نسخة-قبل-الربط-${dstr()}.json`,backupData())))return toast('لم تُحفظ النسخة؛ لم يُحذف شيء','bad');S.remote={};rebuild(true)}
+    if(how==='replace'){if(!(await saveFile(`نسخة-قبل-الربط-${dstr()}.json`,backupData())))return toast('لم تُحفظ النسخة؛ لم يُحذف شيء','bad');const ai=S.remote[AIP];S.remote=ai?{[AIP]:ai}:{};rebuild(true)}
     if(SY.on)syOff();setRole('shop');m.close();await syOn(secret,how==='replace'?'none':'merge');toast('رُبط الجوال؛ تصل البيانات الآن');go('home')})}
 
 /* ---------- إضافة مواد من صورة فاتورة أو بالصوت ---------- */
@@ -1826,10 +1826,19 @@ function scPics(files){const d=$('#sc-picd',SC.m),box=$('#sc-pics',SC.m);if(!d||
   d.hidden=false}
 
 /* ---------- قراءة الفاتورة بـGemini (المطبوعة وخط اليد) ---------- */
-// المفتاح من Google AI Studio يُحفظ على هذا الجهاز وحده (لا يدخل النسخ الاحتياطية ولا المزامنة ولا الكود).
+// المفتاح من Google AI Studio يُحفظ مع بيانات المحل (السجل meta/ai): على الجهاز، ومع المزامنة يصل مشفّراً إلى كل جوالات المحل
+// فيُدخل مرة واحدة. لا يقرؤه السيرفر (مشفّر كبقية البيانات)، ولا يدخل النسخة الاحتياطية ولا الكود (المستودع عام: Google تعطّل المفتاح المكشوف).
 // صورة الفاتورة وأسماء المواد تُرسل إلى Google. النموذج يُختار من قائمة نماذج المفتاح (أحدث Flash) ويُحفظ أسبوعاً.
-const AI_API='https://generativelanguage.googleapis.com/v1beta/';
-const aiKey=()=>String(LS.get('kh:gk','')||'').trim();
+const AI_API='https://generativelanguage.googleapis.com/v1beta/',AIP='meta/ai';
+const aiShop=()=>{const d=S.remote[AIP];return String(d&&d.s&&d.s.gk||'').trim()};
+const aiKey=()=>(S.mode==='local'&&aiShop())||String(LS.get('kh:gk','')||'').trim();
+// حفظ المفتاح أو إزالته (null) لكل جوالات المحل؛ t=0 لا يغلب مفتاحاً أحدث منه في المحل. نسخة Claude تحفظه على الجهاز كما كان
+function aiSet(k,t=Date.now()){if(S.mode!=='local'){if(k)LS.set('kh:gk',k);else localStorage.removeItem('kh:gk');return}
+  const op={path:AIP,f:'s',k:'gk',v:k||null};applyOp(S.remote,op);if(SY.on)SY.out.push([op.path,op.f,op.k,op.v,t]);
+  localStorage.removeItem('kh:gk');saveLocal();syKick()}
+// مرة بعد التحميل: مفتاح حُفظ على الجهاز قبل هذا الإصدار يُنقل إلى بيانات المحل فيصل إلى جوالاته
+function aiMigrate(){const k=String(LS.get('kh:gk','')||'').trim();if(!k||S.mode!=='local')return;if(aiShop())localStorage.removeItem('kh:gk');else aiSet(k,0)}
+const aiWhere=()=>SY.on?' على كل جوالات المحل':'';
 async function aiCall(path,body,key,ms=90000){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),ms);
   try{let r;
     try{r=await fetch(AI_API+path,{method:body?'POST':'GET',headers:body?{'x-goog-api-key':key,'Content-Type':'application/json'}:{'x-goog-api-key':key},body:body?JSON.stringify(body):undefined,signal:ctl.signal})}
@@ -1902,23 +1911,24 @@ function aiRows(items){const R=items.map(scAiRow).filter(Boolean);
 // نموذج المفتاح (في الإعدادات وفي شاشة إضافة المواد)
 const aiKeyForm=()=>`<ol class="mute ai-steps"><li>افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> وادخل بحساب Google.</li><li>اضغط «Create API key» وانسخ المفتاح.</li><li>الصقه هنا واضغط «حفظ وتجربة».</li></ol>
   <div class="ai-row"><input class="ai-k" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…" aria-label="مفتاح Gemini"><button type="button" class="btn pri ai-save">حفظ وتجربة</button></div>
-  <p class="ai-st" role="status">${aiKey()?'✓ مفعّلة على هذا الجهاز. <button type="button" class="lnk ai-del">إزالة المفتاح</button>':''}</p>
-  <p class="mute ai-note">تُرسل صورة الفاتورة وأسماء موادك إلى Google لقراءتها، بلا تكلفة ضمن الحد اليومي. المفتاح يبقى على هذا الجهاز وحده (لا يدخل النسخة الاحتياطية): أدخله في كل جوال.</p>`;
+  <p class="ai-st" role="status">${aiKey()?`✓ مفعّلة${aiWhere()}. <button type="button" class="lnk ai-del">إزالة المفتاح</button>`:''}</p>
+  <p class="mute ai-note">تُرسل صورة الفاتورة وأسماء موادك إلى Google لقراءتها، بلا تكلفة ضمن الحد اليومي. ${SY.on?'المفتاح يُحفظ مع بيانات المحل مشفّراً، فيصل وحده إلى كل جوال مربوط بالمحل':'المفتاح يُحفظ على هذا الجهاز، ويصل وحده إلى جوالات المحل الأخرى إن شغّلت المزامنة بينها'} (ولا يدخل النسخة الاحتياطية).</p>`;
 function aiKeyBind(root,after){const inp=$('.ai-k',root),st=$('.ai-st',root);
   root.addEventListener('click',async e=>{
-    if(e.target.closest('.ai-del')){localStorage.removeItem('kh:gk');localStorage.removeItem('kh:gm');st.textContent='أُزيل المفتاح من هذا الجهاز';after&&after(false);return}
+    if(e.target.closest('.ai-del')){if(SY.on&&S.mode==='local'&&!(await ask('إزالة مفتاح Gemini من كل جوالات المحل؟ تعود قراءة الفواتير إلى المطبوعة وحدها.','إزالة')))return;
+      aiSet(null);localStorage.removeItem('kh:gm');st.textContent='أُزيل المفتاح'+(SY.on?' من كل جوالات المحل':'');after&&after(false);return}
     const b=e.target.closest('.ai-save');if(!b)return;const k=inp.value.replace(/\s+/g,'');
     if(!/^[\w.-]{20,200}$/.test(k)){st.textContent='الصق المفتاح كاملاً كما نسخته';return}
     b.disabled=true;st.textContent='تجربة المفتاح…';
     try{let m=(await aiModels(k,true))[0],note='';
       try{m=(await aiTry(k,{contents:[{role:'user',parts:[{text:'اكتب كلمة واحدة: نعم'}]}]})).model}catch(e){if(!(e.code===429||e.code>=500))throw e;note=e.code===429?' انتهى حد اليوم الآن، فيعمل لاحقاً.':' Gemini مزدحم الآن، فيعمل بعد قليل.'}
-      LS.set('kh:gk',k);inp.value='';st.innerHTML=`✓ يعمل (${esc(m)}): تصوير الفاتورة يقرأ الآن المطبوعة وخط اليد.${note} <button type="button" class="lnk ai-del">إزالة المفتاح</button>`;after&&after(true)}
+      aiSet(k);inp.value='';st.innerHTML=`✓ يعمل (${esc(m)}): تصوير الفاتورة يقرأ الآن المطبوعة وخط اليد${aiWhere()}.${note} <button type="button" class="lnk ai-del">إزالة المفتاح</button>`;after&&after(true)}
     catch(e){st.textContent=e.message||String(e)}finally{b.disabled=false}})}
 // الرابط المباشر …/#ai يفتح الإعدادات عند قسم Gemini، وخانة المفتاح جاهزة للصق إن لم يكن مفعّلاً.
 // و…/#ai=المفتاح يحفظه بضغطة (لكل جوال في المحل): يُحذف من العنوان فوراً، ويُسأل قبل الحفظ، ويُجرَّب كالملصوق
 function aiGo(){const e=$('#ai');if(!e||e.hidden)return;const t=$('.top'),k=$('.ai-k',e),inK=ui.aiIn;ui.aiIn='';
   window.scrollTo(0,e.getBoundingClientRect().top+scrollY-(t?t.offsetHeight:0)-10);
-  if(inK&&k){ask(`حفظ مفتاح Gemini الذي ينتهي بـ«${inK.slice(-4)}» على هذا الجهاز لقراءة الفواتير بخط اليد؟`,'حفظ وتجربة').then(ok=>{if(ok){k.value=inK;$('.ai-save',e).click()}});return}
+  if(inK&&k){ask(`حفظ مفتاح Gemini الذي ينتهي بـ«${inK.slice(-4)}»${SY.on?' لكل جوالات المحل':' على هذا الجهاز'} لقراءة الفواتير بخط اليد؟`,'حفظ وتجربة').then(ok=>{if(ok){k.value=inK;$('.ai-save',e).click()}});return}
   if(!aiKey()&&k)k.focus({preventScroll:true})}
 function aiPanel(){const el=$('#ai');if(!el)return;if(S.mode==='cloud'){el.hidden=true;return}el.hidden=false;
   const head=on=>on?'✓ تصوير فاتورة المورد يقرؤها بـGemini: المطبوعة والمكتوبة بخط اليد (ويعود إلى القراءة على الجهاز إن تعذّر).':'تصوير الفاتورة يقرأ المطبوعة على الجهاز. لقراءة المكتوبة بخط اليد فعّل Gemini بمفتاح من Google:';
@@ -2184,7 +2194,7 @@ async function init(){
     flush();addEventListener('online',flush);document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
     addEventListener('beforeunload',e=>{if(S.out.length){e.preventDefault();e.returnValue=''}})}
   else{S.mode='local';let r=null,st;try{r=await IDB.get('remote');st=await IDB.get(SYK)}catch(e){}if(!r)r=LS.get(LOCALK,{});if(st===undefined)st=LS.get('kh:sync',null);S.remote=r||{};COLS.forEach(c=>S.loaded.add(c));rebuild(true);
-    await syLoad(st);if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
+    await syLoad(st);aiMigrate();if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
     if(!has&&(location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
   syncBadge()}

@@ -27,6 +27,8 @@ async function gem(route){const r=route.request(),u=new URL(r.url()),cors={'Acce
   if(mode==='free')return J(403,{error:{code:403,message:'The Gemini API free tier is not available for this project. To use the Gemini API, please set up billing to upgrade to the paid tier at https://aistudio.google.com/billing. For more information, see https://ai.google.dev/gemini-api/docs/troubleshooting#project-unavailable.',status:'PERMISSION_DENIED'}});
   if(mode==='geo')return J(400,{error:{code:400,message:'User location is not supported for the API use.',status:'FAILED_PRECONDITION'}});
   return J(200,{candidates:[{content:{role:'model',parts:[{text:JSON.stringify({items:ITEMS,invoice_total:844000})}]},finishReason:'STOP'}]})}
+// المفتاح المحفوظ: في بيانات المحل (meta/ai)، ولا شيء في localStorage
+const keyOf=q=>q.evaluate(()=>{const d=__T.S.remote[__T.AIP];return [d&&d.s?d.s.gk:null,localStorage.getItem('kh:gk')]});
 const rowsOf=p=>p.$$eval('#sc-rows .sc-row',a=>a.map(d=>[d.querySelector('[data-f=n]').value,+d.querySelector('[data-f=q]').value,d.querySelector('[data-f=u]').value,+d.querySelector('[data-f=p]').value||0,
   (d.querySelector('[data-f=m]').selectedOptions[0]||{}).textContent.replace(/^✓ /,''),d.querySelector('[data-f=on]').checked]));
 const waitSt=(p,re)=>p.waitForFunction(re=>{const s=document.querySelector('#sc-st');return s&&new RegExp(re).test(s.textContent)},re.source,{timeout:300000});
@@ -41,13 +43,13 @@ await p.setInputFiles('#sc-img input',SRV+'/hand1.png');await waitSt(p,/لم أ�
 chk('no key: unreadable, nothing added, setup opened',[await p.$$eval('#sc-rows .sc-row',a=>a.length),await p.$eval('#sc-ai',d=>d.open),/فعّل Gemini/.test(await p.$eval('#sc-st',e=>e.textContent))],[0,true,true]);
 chk('no request to Gemini without a key',reqs.length,0);
 await p.fill('#sc-ai .ai-k','wrong-key-0123456789abcdef');await p.click('#sc-ai .ai-save');await p.waitForFunction(()=>/غير صحيح/.test(document.querySelector('#sc-ai .ai-st').textContent));
-chk('wrong key: refused, not saved',await p.evaluate(()=>localStorage.getItem('kh:gk')),null);
+chk('wrong key: refused, not saved',await keyOf(p),[null,null]);
 // مفتاح صحيح لكن Google أغلقت الطبقة المجانية لمشروعه: قائمة النماذج تعمل والقراءة لا، فلا يُحفظ وتظهر رسالة Google
 mode='free';await p.fill('#sc-ai .ai-k',KEY);await p.click('#sc-ai .ai-save');await p.waitForFunction(()=>/لا تتيح الاستعمال المجاني/.test(document.querySelector('#sc-ai .ai-st').textContent));
-chk('free tier closed: real test call fails, key not saved',[await p.evaluate(()=>localStorage.getItem('kh:gk')),/billing/.test(await p.$eval('#sc-ai .ai-st',e=>e.textContent)),await p.$eval('#sc-ai',d=>d.hidden)],[null,true,false]);mode='ok';
+chk('free tier closed: real test call fails, key not saved',[await keyOf(p),/billing/.test(await p.$eval('#sc-ai .ai-st',e=>e.textContent)),await p.$eval('#sc-ai',d=>d.hidden)],[[null,null],true,false]);mode='ok';
 // ب) المفتاح الصحيح: يُحفظ، ويُختار النموذج، وتُقرأ الصورة نفسها من جديد بـGemini
 await p.fill('#sc-ai .ai-k','  '+KEY+' ');await p.click('#sc-ai .ai-save');await waitSt(p,/قُرئت/);
-chk('key saved on this device, model picked',await p.evaluate(()=>[JSON.parse(localStorage.getItem('kh:gk')),JSON.parse(localStorage.getItem('kh:gm')).m,JSON.parse(localStorage.getItem('kh:gm')).l]),[KEY,'gemini-flash-latest',['gemini-flash-latest','gemini-3.8-flash','gemini-2.5-flash','gemini-flash-lite-latest','gemini-2.5-flash-lite']]);
+chk('key saved with the shop data, model picked',await p.evaluate(()=>[__T.S.remote[__T.AIP].s.gk,localStorage.getItem('kh:gk'),JSON.parse(localStorage.getItem('kh:gm')).m,JSON.parse(localStorage.getItem('kh:gm')).l]),[KEY,null,'gemini-flash-latest',['gemini-flash-latest','gemini-3.8-flash','gemini-2.5-flash','gemini-flash-lite-latest','gemini-2.5-flash-lite']]);
 chk('setup hidden after enabling',await p.$eval('#sc-ai',d=>d.hidden),true);
 const rows=await rowsOf(p);info('rows',rows);
 chk('rows from Gemini (matched, unclear and wrong-total unchecked)',rows,[['قاطع 16 أمبير',10,'قطعة',25000,'قاطع 1 فاز 16 أمبير',true],['بريزة شوكو',20,'قطعة',3500,'بريزة أرضي (شوكو)',true],
@@ -66,6 +68,8 @@ chk('image is real jpeg',await p.evaluate(d=>atob(d.slice(0,8)).charCodeAt(0)===
 chk('editing an unclear row name checks it',await p.evaluate(async()=>{const d=document.querySelectorAll('#sc-rows .sc-row')[4],n=d.querySelector('[data-f=n]');n.value='شاسيه مفرد';n.dispatchEvent(new Event('change',{bubbles:true}));
   await new Promise(r=>setTimeout(r,50));return document.querySelectorAll('#sc-rows .sc-row')[4].querySelector('[data-f=on]').checked}),true);
 chk('key is not in the backup',await p.evaluate(k=>__T.backupData().includes(k),KEY),false);
+// يبقى بعد إعادة فتح البرنامج (محفوظ على الجهاز مع بيانات المحل)
+chk('key kept after reopening the app',await (async()=>{const q=await ctx.newPage();await q.goto('http://127.0.0.1:8765/h.html');await q.waitForFunction(()=>window.__T&&__T.S.mode==='local');const k=[await keyOf(q),await q.evaluate(()=>__T.aiKey())];await q.close();return k})(),[[KEY,null],KEY]);
 await p.screenshot({path:D+'test/t23-ai.png'});
 const clear=()=>p.evaluate(()=>{const s=window.__T.SC;s.rows.forEach(r=>r.del=1);document.querySelector('#sc-rows').innerHTML=''});
 const posts=n0=>reqs.slice(n0).filter(r=>r.method==='POST').map(r=>r.path.replace(/^\/v1beta\/models\/|:generateContent$/g,''));
@@ -86,7 +90,7 @@ mode='ok';
 // هـ) الإعدادات: الحالة وإزالة المفتاح
 await p.click('#modals .modal [data-x]');await p.evaluate(()=>{location.hash='#settings'});await p.waitForTimeout(500);
 chk('settings: section shows enabled',await p.$eval('#ai',e=>[e.hidden,/^✓/.test(e.querySelector('.ai-h').textContent)]),[false,true]);
-await p.click('#ai .ai-del');chk('settings: key removed',[await p.evaluate(()=>[localStorage.getItem('kh:gk'),localStorage.getItem('kh:gm')]),/لقراءة المكتوبة بخط اليد/.test(await p.$eval('#ai .ai-h',e=>e.textContent))],[[null,null],true]);
+await p.click('#ai .ai-del');chk('settings: key removed',[await keyOf(p),await p.evaluate(()=>localStorage.getItem('kh:gm')),/لقراءة المكتوبة بخط اليد/.test(await p.$eval('#ai .ai-h',e=>e.textContent))],[[null,null],null,true]);
 // الرابط المباشر #ai: الإعدادات عند قسم Gemini وخانة المفتاح جاهزة للصق (من داخل البرنامج، وعند فتحه بالرابط)
 const atAi=q=>q.evaluate(()=>{const e=document.querySelector('#ai'),r=e.getBoundingClientRect(),t=document.querySelector('.top').getBoundingClientRect();
   return [location.hash,!e.hidden,r.top>=t.bottom-1&&r.top<innerHeight-100,!!document.activeElement&&document.activeElement.classList.contains('ai-k')]});
@@ -95,21 +99,26 @@ chk('direct link #ai: Gemini section in view, key box focused',await atAi(p),['#
 {const p2=await ctx.newPage();p2.on('pageerror',e=>errs.push('p2: '+e.message));await p2.goto('http://127.0.0.1:8765/h.html#ai');await p2.waitForFunction(()=>window.__T&&__T.S.mode==='local');await p2.waitForTimeout(900);
  chk('app opened by the #ai link',await atAi(p2),['#ai',true,true,true]);await p2.close()}
 mode='429';await p.fill('#ai .ai-k',KEY);await p.click('#ai .ai-save');await p.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
-chk('settings: key saved again (out of quota today: saved with a note)',[await p.evaluate(()=>JSON.parse(localStorage.getItem('kh:gk'))),/انتهى حد اليوم/.test(await p.$eval('#ai .ai-st',e=>e.textContent))],[KEY,true]);
+chk('settings: key saved again (out of quota today: saved with a note)',[(await keyOf(p))[0],/انتهى حد اليوم/.test(await p.$eval('#ai .ai-st',e=>e.textContent))],[KEY,true]);
 await p.click('#ai .ai-del');mode='503';await p.fill('#ai .ai-k',KEY);await p.click('#ai .ai-save');await p.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
-chk('settings: all models busy: key still saved with a note',[await p.evaluate(()=>JSON.parse(localStorage.getItem('kh:gk'))),/مزدحم/.test(await p.$eval('#ai .ai-st',e=>e.textContent))],[KEY,true]);mode='ok';
+chk('settings: all models busy: key still saved with a note',[(await keyOf(p))[0],/مزدحم/.test(await p.$eval('#ai .ai-st',e=>e.textContent))],[KEY,true]);mode='ok';
 // سطر بلا سعر بين أسطر مسعّرة لا يُحدَّد (قراءة حقيقية لصورة مائلة أزاحت الأسعار سطراً)؛ وفاتورة بلا أسعار كلها تبقى محددة
 chk('priceless line among priced lines unchecked',await p.evaluate(()=>[__T.aiRows([{name:'قاطع 16 أمبير',qty:10,price:0,total:0,unclear:false},{name:'بريزة شوكو',qty:20,price:3500,total:70000,unclear:false}]).map(r=>[r.on,r.weak]),
   __T.aiRows([{name:'قاطع 16 أمبير',qty:10,price:0,total:0,unclear:false},{name:'بريزة شوكو',qty:20,price:0,total:0,unclear:false}]).map(r=>[r.on,r.weak])]),[[[false,true],[true,false]],[[true,false],[true,false]]]);
 // رابط فيه المفتاح #ai=…: يُحذف من العنوان، ويُسأل قبل الحفظ، ويُجرَّب ثم يُحفظ؛ و«رجوع» لا يحفظ شيئاً
-await p.evaluate(()=>{localStorage.removeItem('kh:gk')});
+await p.evaluate(async()=>{__T.aiSet(null);await new Promise(r=>setTimeout(r,400))});
 {const p3=await ctx.newPage();p3.on('pageerror',e=>errs.push('p3: '+e.message));await p3.goto('http://127.0.0.1:8765/h.html#ai='+encodeURIComponent(KEY));await p3.waitForFunction(()=>window.__T&&__T.S.mode==='local');
  await p3.waitForSelector('#modals [data-ok]');const q=await p3.$eval('#modals .modal',e=>e.textContent);
  chk('key link: address cleaned, asks with the last 4 chars only',[await p3.evaluate(()=>location.hash),await p3.evaluate(k=>location.href.includes(k),KEY),q.includes(KEY.slice(-4))&&!q.includes(KEY)],['#ai',false,true]);
  await p3.click('#modals [data-ok]');await p3.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
- chk('key link: tested and saved',[await p3.evaluate(()=>JSON.parse(localStorage.getItem('kh:gk'))),await p3.$eval('#ai .ai-k',e=>e.value)],[KEY,'']);
+ chk('key link: tested and saved',[(await keyOf(p3))[0],await p3.$eval('#ai .ai-k',e=>e.value)],[KEY,'']);
  await p3.evaluate(()=>{location.hash='#ai=other-key-0123456789abcdef'});await p3.waitForSelector('#modals [data-ok]');await p3.click('#modals [data-x]');await p3.waitForTimeout(300);
- chk('key link declined: nothing saved, box empty',[await p3.evaluate(()=>JSON.parse(localStorage.getItem('kh:gk'))),await p3.$eval('#ai .ai-k',e=>e.value),await p3.evaluate(()=>location.hash)],[KEY,'','#ai']);await p3.close()}
+ chk('key link declined: nothing saved, box empty',[(await keyOf(p3))[0],await p3.$eval('#ai .ai-k',e=>e.value),await p3.evaluate(()=>location.hash)],[KEY,'','#ai']);await p3.close()}
+// مفتاح حُفظ على الجهاز قبل هذا الإصدار (localStorage): يُنقل إلى بيانات المحل عند الفتح ويعمل
+await p.evaluate(async()=>{__T.aiSet(null);await new Promise(r=>setTimeout(r,400))});
+{const p4=await ctx.newPage();p4.on('pageerror',e=>errs.push('p4: '+e.message));await p4.addInitScript(k=>{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('kh:gk',JSON.stringify(k))}},KEY);
+ await p4.goto('http://127.0.0.1:8765/h.html#settings');await p4.waitForFunction(()=>window.__T&&__T.S.mode==='local');await p4.waitForTimeout(500);
+ chk('old device key moved into the shop data',[await keyOf(p4),await p4.evaluate(()=>__T.aiKey()),/^✓/.test(await p4.$eval('#ai .ai-h',e=>e.textContent))],[[KEY,null],KEY,true]);await p4.close()}
 // ترتيب النماذج من قائمة مفتاح حقيقي (12/2026)
 chk('model order from a real key list',await p.evaluate(()=>__T.aiOrder(['gemini-2.5-flash-preview-tts','gemini-flash-latest','gemini-flash-lite-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash-image','gemini-3-flash-preview','gemini-3.1-flash-lite-preview','gemini-3.1-flash-lite','gemini-3.1-flash-image-preview','gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-3.5-flash','gemini-3.5-flash-lite','gemini-omni-flash-preview','gemini-omni-1.1-flash','gemini-omni-1.2-flash','gemini-3.6-flash','gemini-3.7-flash','gemini-3.8-flash','gemini-3.1-flash-tts-preview','gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3-pro-preview','gemma-3-27b-it'])),
   ['gemini-flash-latest','gemini-3.8-flash','gemini-3.7-flash','gemini-flash-lite-latest','gemini-3.6-flash','gemini-3.5-flash','gemini-2.5-flash','gemini-3-flash-preview']);

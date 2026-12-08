@@ -151,7 +151,7 @@ async function init(){
     flush();addEventListener('online',flush);document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
     addEventListener('beforeunload',e=>{if(S.out.length){e.preventDefault();e.returnValue=''}})}
   else{S.mode='local';let r=null,st;try{r=await IDB.get('remote');st=await IDB.get(SYK)}catch(e){}if(!r)r=LS.get(LOCALK,{});if(st===undefined)st=LS.get('kh:sync',null);S.remote=r||{};COLS.forEach(c=>S.loaded.add(c));rebuild(true);
-    await syLoad(st);if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
+    await syLoad(st);aiMigrate();if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
     if(!has&&(location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
   syncBadge()}

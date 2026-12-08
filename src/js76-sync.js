@@ -70,9 +70,9 @@ async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
     if(SY.on){SY.retry=Math.min(SY.retry+1,6);SY.tm=setTimeout(sySync,[5,10,20,40,60,120][SY.retry-1]*1000)}}
   finally{SY.busy=false;SY.prog='';if(changed)rebuild(true);syncBadge();if(ui.view==='settings'&&!ui.ed)syPanel();if(SY.again&&SY.on)setTimeout(sySync,0)}}
 
-/* how: up = أول جهاز يرفع كل شيء، merge = جوال عنده بيانات ينضم (بيانات المحل تغلب)، none = لا شيء محلي */
+/* how: up = أول جهاز يرفع كل شيء، merge = جوال عنده بيانات ينضم (بيانات المحل تغلب)، none = لا شيء محلي إلا مفتاح Gemini (بوقت 0 فمفتاح المحل يغلبه) */
 async function syOn(secret,how){const d=await syDerive(secret);
-  Object.assign(SY,{on:true,secret,auth:d.auth,key:d.key,since:0,err:'',retry:0,last:0,ok:true,out:how==='up'?syAll(0):[],merge:how==='merge'});
+  Object.assign(SY,{on:true,secret,auth:d.auth,key:d.key,since:0,err:'',retry:0,last:0,ok:true,out:how==='merge'?[]:syAll(0),merge:how==='merge'});
   await saveLocal();syncBadge();sySync()}
 function syOff(){clearTimeout(SY.tm);clearTimeout(syKT);Object.assign(SY,{on:false,secret:'',auth:'',key:null,since:0,out:[],merge:false,err:'',retry:0,last:0});saveLocal();syncBadge();if(ui.view==='settings')render()}
 async function syLoad(st){if(!st||typeof st.secret!=='string'||!syCan())return;
@@ -119,5 +119,5 @@ async function syJoin(){const secret=SY.join;SY.join='';if(!secret)return;
   m.querySelectorAll('[data-j]').forEach(b=>b.onclick=async()=>{const how=b.dataset.j;b.disabled=true;let d;
     try{d=await syDerive(secret);await syCall('kh_open',{p_key:d.auth,p_create:false})}
     catch(e){b.disabled=false;return toast(e&&e.code==='none'?'الرابط غير صحيح أو أُوقفت مزامنة هذا المحل':syErrTxt(e&&e.code),'bad')}
-    if(how==='replace'){if(!(await saveFile(`نسخة-قبل-الربط-${dstr()}.json`,backupData())))return toast('لم تُحفظ النسخة؛ لم يُحذف شيء','bad');S.remote={};rebuild(true)}
+    if(how==='replace'){if(!(await saveFile(`نسخة-قبل-الربط-${dstr()}.json`,backupData())))return toast('لم تُحفظ النسخة؛ لم يُحذف شيء','bad');const ai=S.remote[AIP];S.remote=ai?{[AIP]:ai}:{};rebuild(true)}
     if(SY.on)syOff();setRole('shop');m.close();await syOn(secret,how==='replace'?'none':'merge');toast('رُبط الجوال؛ تصل البيانات الآن');go('home')})}
