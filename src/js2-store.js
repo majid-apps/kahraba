@@ -125,6 +125,14 @@ function jobOver(jid,L,sg,excl){const rows=jobMat(jid).rows,d={};
   if(excl)for(const l of excl.L||[]){const k=l.i||('~'+l.n);d[k]=(d[k]||0)-bq(l)}
   for(const l of L||[]){const k=l.i||('~'+l.n);d[k]=(d[k]||0)+sg*bq(l)}
   return rows.filter(r=>r.nq+(d[r.i||('~'+r.n)]||0)<-1e-9).map(r=>`${r.n}: ${fq(r.rq)} مرتجع`)}
+const LATE=30;let LD={M:null,v:[]};
+function lateDebts(){if(LD.M===M)return LD.v;const Q={},CR={},lim=addDays(dstr(),-LATE);
+  for(const p of M.partyList){if(p.ty==='s')continue;const b0=num(p.b0);Q[p.id]=b0>0?[{d:'',v:b0}]:[];CR[p.id]=b0<0?-b0:0}
+  for(const t of M.list.slice().reverse()){const q=Q[t.pid];if(!q)continue;const e=eff(t);if(e.dr>0)q.push({d:t.d.slice(0,10),v:e.dr});let c=CR[t.pid]+e.cr;
+    while(c>0.009&&q.length){const x=q[0],u=Math.min(x.v,c);x.v-=u;c-=u;if(x.v<=0.009)q.shift()}CR[t.pid]=c}
+  const out=[];for(const id in Q){const b=r2(M.bal[id]||0);if(b<=0.009||!Q[id].length)continue;const d=Q[id][0].d;if(!d||d<=lim)out.push({id,d,b})}
+  out.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:y.b-x.b);LD={M,v:out};return out}
+const ageTxt=d=>d?`أقدم دين منذ ${Math.round((pdate(dstr())-pdate(d))/864e5)} يوماً`:'رصيد سابق';
 function stmt(id){const p=M.parties[id];let bal=num(p&&p.b0);const out=[];
   for(const t of M.list.filter(t=>t.pid===id).sort(byDate)){const e=eff(t);if(!e.dr&&!e.cr&&!KINDS[t.k].pay)continue;bal+=e.dr-e.cr;out.push({t,dr:e.dr,cr:e.cr,bal})}
   return out}

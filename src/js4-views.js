@@ -15,7 +15,7 @@ function banner(){let h='';
   if(S.mode==='local')h+=`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. افتح البرنامج من حسابك في Claude لتُحفظ في السحابة وتظهر على كل أجهزتك، ونزّل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
   if(S.dead.length)h+=`<div class="banner bad">${S.dead.length} عملية لم تُحفظ في السحابة. افتح <a href="#settings">الإعدادات</a> لإعادة المحاولة.</div>`;
-  if(ui.view==='home'&&M.all.length>=20){const lb=M.set.lastBk,dd=lb?Math.round((pdate(dstr())-pdate(lb))/864e5):999;if(dd>14)h+=`<div class="banner">${lb?`آخر نسخة احتياطية قبل ${dd} يوماً`:'لم تنزّل نسخة احتياطية بعد'}. <a href="#settings">نزّلها من الإعدادات</a></div>`}
+  if(ui.view==='home'&&M.all.length>=20){const lb=M.set.lastBk,dd=lb?Math.round((pdate(dstr())-pdate(lb))/864e5):999;if(dd>14)h+=`<div class="banner">${lb?`آخر نسخة احتياطية قبل ${dd} يوماً`:'لم تحفظ نسخة احتياطية بعد'}. <button type="button" class="lnk" data-act="backupShare">أرسلها الآن إلى واتساب أو Drive</button></div>`}
   if(!rate()&&Object.values(M.items).some(it=>it.usd&&!it.del))h+=`<div class="banner bad">بعض المواد مسعّرة بالدولار وسعر الصرف غير محدد، فتُحسب أسعارها كأن الدولار = 1. <a href="#settings">حدّد سعر الصرف</a></div>`;
   if(ui.ed&&ui.ed.L.length&&ui.view!=='sell')h+=`<div class="banner">لديك ${esc(KINDS[ui.ed.k].t)} غير محفوظة (${ui.ed.L.length} مادة). <a href="#sell">متابعتها</a></div>`;
   return h}
@@ -24,8 +24,8 @@ const QI={cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 V.home=()=>{const td=dstr(),a=agg(td,td);
   const debt=M.partyList.filter(p=>p.ty!=='s').reduce((s,p)=>s+Math.max(0,M.bal[p.id]||0),0);
   const low=lowItems(),open=M.jobList.filter(j=>j.st!=='closed').sort((x,y)=>jobRem(y.id)-jobRem(x.id));
-  const fresh=!M.itemList.length&&!M.list.length;
-  return `${banner()}
+  const fresh=!M.itemList.length&&!M.list.length,late=lateDebts();
+  return `${banner()}${late.length?`<div class="banner">${late.length===1?'حساب واحد عليه':late.length+' حسابات عليها'} دين أقدم من ${LATE} يوماً (المجموع ${fmt(late.reduce((s,x)=>s+x.b,0))}). <button type="button" class="lnk" data-act="lateList">عرض وتذكير</button></div>`:''}
   <section class="hero">
    <div class="hero-top"><div><small>${new Date().getHours()<12?'صباح الخير':'مساء الخير'}</small><h1>${esc(M.set.name||DEF.name)}</h1></div><span class="hero-date">${DAYS[new Date().getDay()]}<b class="num">${fdate(td)}</b></span></div>
    <div class="hero-main"><small>مبيعات اليوم · ${esc(cur())}</small><b class="num">${fmt(a.rev)}</b><span>${a.cnt} فاتورة${a.ret?` · مرتجع ${fmt(a.ret)}`:''}</span></div>
@@ -110,9 +110,13 @@ V.people=()=>{if(ui.party&&M.parties[ui.party])return partyView(ui.party);
   const sum=(ty,sg)=>M.partyList.filter(p=>p.ty===ty).reduce((s,p)=>s+Math.max(0,sg*(M.bal[p.id]||0)),0);
   return `${banner()}<div class="head"><h1>الحسابات</h1><button type="button" class="btn pri" data-act="partyNew">+ حساب</button></div>
   <div class="kpis" style="margin-bottom:12px"><div class="kpi"><small>على الزبائن</small><b class="num owe">${fmt(sum('c',1))}</b></div><div class="kpi"><small>على الورشات</small><b class="num owe">${fmt(sum('w',1))}</b></div><div class="kpi"><small>علينا للموردين</small><b class="num">${fmt(sum('s',-1))}</b></div></div>
-  <div class="row" style="margin-bottom:12px"><div class="seg">${seg('pty',[['c','الزبائن'],['w','الورشات'],['s','الموردون']],f.ty)}</div><input class="grow" data-in="pq" placeholder="ابحث بالاسم أو الهاتف" value="${esc(f.q)}" autocomplete="off"></div>
+  <div class="row" style="margin-bottom:12px"><div class="seg">${seg('pty',[['c','الزبائن'],['w','الورشات'],['s','الموردون'],['late',`متأخرة${lateDebts().length?' ('+lateDebts().length+')':''}`]],f.ty)}</div><input class="grow" data-in="pq" placeholder="ابحث بالاسم أو الهاتف" value="${esc(f.q)}" autocomplete="off"></div>
   <div id="pl">${partyRows()}</div>`};
 function partyRows(){const f=ui.f.people,q=norm(f.q);
+  if(f.ty==='late'){const a=lateDebts().filter(x=>!q||norm(M.parties[x.id].n+' '+(M.parties[x.id].ph||'')).includes(q));
+    if(!a.length)return `<div class="empty">${q?'لا نتائج':`لا ديون أقدم من ${LATE} يوماً`}</div>`;
+    return `<p class="mute" style="margin:0 0 8px">من عليه دين لم يُسدَّد منذ أكثر من ${LATE} يوماً. «تذكير» يرسل له كشف حسابه على واتساب.</p><div class="list">${a.map(x=>{const p=M.parties[x.id];
+      return `<div class="li"><button type="button" class="t lirow" data-act="party" data-id="${esc(p.id)}"><b>${esc(p.n)}</b><small><span class="owe">${ageTxt(x.d)}</span>${p.ph?` · <span class="num">${esc(p.ph)}</span>`:''}</small></button><span class="v">${balTag(p.id)}</span><button type="button" class="btn sm" data-act="stmtShare" data-id="${esc(p.id)}">تذكير</button></div>`}).join('')}</div>`}
   const a=M.partyList.filter(p=>p.ty===f.ty&&(!q||norm(p.n+' '+(p.ph||'')).includes(q))).sort((x,y)=>Math.abs(M.bal[y.id]||0)-Math.abs(M.bal[x.id]||0)||String(x.n).localeCompare(String(y.n),'ar'));
   if(!a.length)return `<div class="empty">${q?'لا نتائج':'لا '+({c:'زبائن',w:'ورشات',s:'موردين'})[f.ty]+' بعد'}</div>`;
   return `<div class="list">${a.slice(0,400).map(p=>{const oj=p.ty==='w'?M.jobList.filter(j=>j.pid===p.id&&j.st!=='closed').length:0;

@@ -10,7 +10,7 @@ for(const [w,h,scheme] of [[360,740,'light'],[360,740,'dark'],[390,844,'light'],
     __T.putMany([['meta','cash0',250000],
       it('A','قاطع 1 فاز 16 أمبير شنايدر الأصلي','قواطع','قطعة',12000,15000,40),it('B','شريط 2.5 مم نحاس','أسلاك وكابلات (شريط)','متر',1000,1500,300,{u2:'لفة',f2:100,pr2:140000}),
       it('C','لمبة ليد 12 واط','إنارة وليدات','قطعة',2000,3000,3),it('D','بريزة أرضي (شوكو) مع غطاء','برايز ومفاتيح','قطعة',3500,5000,60),
-      ['ppl','C1',{id:'C1',n:'أبو أحمد الحلبي',ty:'c',lv:'',ph:'0933000001',b0:0,del:false,at:now}],['ppl','W1',{id:'W1',n:'ورشة سامر للتمديدات',ty:'w',lv:'',ph:'0933000002',b0:0,del:false,at:now}],['ppl','S1',{id:'S1',n:'شركة النور للتجارة',ty:'s',lv:'',ph:'',b0:-150000,del:false,at:now}],
+      ['ppl','C1',{id:'C1',n:'أبو أحمد الحلبي',ty:'c',lv:'',ph:'0933000001',b0:0,del:false,at:now}],['ppl','W1',{id:'W1',n:'ورشة سامر للتمديدات',ty:'w',lv:'',ph:'0933000002',b0:0,del:false,at:now}],['ppl','S1',{id:'S1',n:'شركة النور للتجارة',ty:'s',lv:'',ph:'',b0:-150000,del:false,at:now}],['ppl','C2',{id:'C2',n:'أبو محمود الرفاعي',ty:'c',lv:'',ph:'0933000009',b0:20000,del:false,at:now}],
       ['jobs','J1',{id:'J1',n:'بيت أبو خالد — الطابق الثاني',pid:'W1',kind:'بيت',own:'أبو خالد',ph:'0944000003',addr:'حي الأربعين',note:'',st:'open',d,del:false,at:now}],
       tx('T1','sale',{no:1,pid:'C1',L:[{i:'A',n:'قاطع 1 فاز 16 أمبير شنايدر الأصلي',u:'قطعة',f:1,q:2,p:15000,c:12000},{i:'B',n:'شريط 2.5 مم نحاس',u:'لفة',f:100,q:1,p:140000,c:100000}],tot:170000,paid:100000,h:1}),
       tx('T2','sale',{no:2,L:[{i:'C',n:'لمبة ليد 12 واط',u:'قطعة',f:1,q:4,p:3000,c:2000}],tot:12000,paid:12000,h:2}),
@@ -22,7 +22,7 @@ for(const [w,h,scheme] of [[360,740,'light'],[360,740,'dark'],[390,844,'light'],
       tx('T9','po',{no:1,pid:'S1',L:[{i:'C',n:'لمبة ليد 12 واط',u:'قطعة',f:1,q:100,p:2000,c:2000}],tot:200000,h:9})])});
   await p.waitForTimeout(200);
   const shots=[['home'],['sell',async()=>{await p.evaluate(()=>{__T.ui.ed=null});await p.goto(U+'#sell');await p.waitForTimeout(150);await p.fill('#ed-q','قاطع');await p.press('#ed-q','Enter');await p.fill('#ed-q','شريط');await p.press('#ed-q','Enter');await p.waitForTimeout(100)}],
-    ['jobs'],['job',async()=>{await p.evaluate(()=>{__T.ui.job='J1';__T.go('jobs',true)})}],['items'],['people'],['party',async()=>{await p.evaluate(()=>{__T.ui.party='C1';__T.go('people',true)})}],
+    ['jobs'],['job',async()=>{await p.evaluate(()=>{__T.ui.job='J1';__T.go('jobs',true)})}],['items'],['people'],['late',async()=>{await p.evaluate(()=>{__T.ui.party=null;__T.ui.f.people={ty:'late',q:''};__T.go('people',true)})}],['party',async()=>{await p.evaluate(()=>{__T.ui.party='C1';__T.go('people',true)})}],
     ['buy'],['docs'],['cash'],['orders'],['reports'],['settings'],['more'],['receipt',async()=>{await p.evaluate(()=>{__T.go('home');__T.showTx('T1')})}],
     ['order',async()=>{await p.evaluate(()=>{document.querySelectorAll('#modals .mback').forEach(m=>m.close());__T.go('order')})}],
     ['reply',async()=>{await p.evaluate(()=>{__T.inQuote({v:1,t:'q',id:'q1',no:7,s:'الياسين للمشاريع والصيانة الكهربائية المنزلية',sp:'0966650956',cur:'ل.س',d:__T.dstr(),j:'بيت أبو خالد',w:'ورشة سامر',L:[['قاطع 1 فاز 16 أمبير شنايدر الأصلي',6,'قطعة',14250],['شريط 2.5 مم نحاس',2,'لفة',140000]],disc:500,tot:365000,n:'التسليم غداً'})})}]];

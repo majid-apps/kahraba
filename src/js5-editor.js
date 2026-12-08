@@ -58,12 +58,20 @@ function warnTxt(l){const k=ui.ed.k;if(l.rqu)return `طلبتها الورشة �
   if(KINDS[k].s<0&&l.i){const st=(M.stock[l.i]||0)+origQty(l.i),need=ui.ed.L.filter(x=>x.i===l.i).reduce((s,x)=>s+bq(x),0);if(need>st+1e-9)return `المخزون ${fq(st)} ${(M.items[l.i]||{}).u||''} فقط`}return ''}
 function origQty(i){const t=ui.ed.id&&M.tx[ui.ed.id];if(!t||t.k!==ui.ed.k)return 0;return (t.L||[]).filter(l=>l.i===i).reduce((s,l)=>s+bq(l),0)}
 const adjTxt=l=>{const q=num(l.q);return q?`<span class="${q>0?'pos':'neg'}">${q>0?'+':''}${fq(q)}</span>`:'<span class="mute">مطابق</span>'};
+/* آخر سعر بيع لهذا الزبون أو الورشة لكل مادة (من فواتير البيع والصرف) */
+let LPX={};
+function lastPx(pid,i){if(!pid||!i)return null;const ex=ui.ed&&ui.ed.id;
+  if(LPX.M!==M||LPX.pid!==pid||LPX.ex!==ex){const map={};for(const t of M.list){if(t.pid!==pid||t.id===ex||(t.k!=='sale'&&t.k!=='issue'))continue;for(const l of t.L||[])if(l.i&&!map[l.i])map[l.i]={p:num(l.p),u:l.u||'',f:num(l.f)||1,d:t.d}}LPX={M,pid,ex,map}}
+  return LPX.map[i]||null}
+function lastHtml(l,i){if(!['sale','quote','issue'].includes(ui.ed.k)||!l.i||!ui.ed.pid)return '';const x=lastPx(ui.ed.pid,l.i);if(!x)return '';
+  const same=x.f===(num(l.f)||1)&&Math.abs(x.p-num(l.p))>0.009;
+  return `<div class="lp mute">آخر سعر له: <b class="num">${fmt(x.p)}</b>${x.u?' / '+esc(x.u):''} · ${fdate(x.d)}${same?` <button type="button" class="chip" data-act="useLast" data-i="${i}" style="min-height:26px;padding:0 10px;font-size:13px">استعمله</button>`:''}</div>`}
 function lineHtml(l,i){const k=ui.ed.k,st=l.i?(M.stock[l.i]||0):0;
   const it=l.i&&M.items[l.i],bu=it?it.u||'':'';const info=k==='adj'?`في البرنامج ${fq(l.sys)}`:l.max!=null?(k==='wret'?`صافي المصروف ${fq(l.max)}`:`الحد ${fq(l.max)}`):l.i?`المخزون ${fq(st)} ${bu}`:'خدمة / أجور';
   const ut=hasU2(it)&&!['adj','wret'].includes(k)?`<button type="button" class="chip" data-act="unit" data-i="${i}" style="min-height:30px;padding:2px 10px;margin-inline-start:6px">${esc((num(l.f)||1)>1?bu:it.u2)} ⇄</button>`:'';
   const del=`<button type="button" class="btn ic sm" data-act="ldel" data-i="${i}" aria-label="حذف السطر">✕</button>`;
   if(k==='adj')return `<div class="ln" data-i="${i}"><div class="nm"><b>${esc(l.n)}</b><small class="mute">${esc(l.u)} · ${info}</small></div>${del}<div class="ctl"><span>الموجود فعلياً</span><div class="pin"><input data-in="act" data-i="${i}" inputmode="decimal" value="${plain(l.act)}" aria-label="الكمية الفعلية"></div><span class="lt" id="lt${i}">${adjTxt(l)}</span></div></div>`;
-  return `<div class="ln" data-i="${i}"><div class="nm">${l.svc?`<input data-in="ln" data-i="${i}" value="${esc(l.n)}" placeholder="وصف الخدمة أو الأجور" aria-label="الوصف">`:`<b>${esc(l.n)}</b>`}<small class="mute">${esc(l.u||'')}${(num(l.f)||1)>1?` (${fq(l.f)} ${esc(bu)})`:''}${l.u?' · ':''}${info}</small>${ut}<div class="warn" id="lw${i}">${esc(warnTxt(l))}</div></div>${del}
+  return `<div class="ln" data-i="${i}"><div class="nm">${l.svc?`<input data-in="ln" data-i="${i}" value="${esc(l.n)}" placeholder="وصف الخدمة أو الأجور" aria-label="الوصف">`:`<b>${esc(l.n)}</b>`}<small class="mute">${esc(l.u||'')}${(num(l.f)||1)>1?` (${fq(l.f)} ${esc(bu)})`:''}${l.u?' · ':''}${info}</small>${ut}<div class="warn" id="lw${i}">${esc(warnTxt(l))}</div>${lastHtml(l,i)}</div>${del}
   <div class="ctl"><div class="qty"><button type="button" data-act="qm" data-i="${i}" aria-label="إنقاص">−</button><input data-in="q" data-i="${i}" inputmode="decimal" value="${plain(l.q)}" aria-label="الكمية"><button type="button" data-act="qp" data-i="${i}" aria-label="زيادة">+</button></div>
   <span class="mute x">×</span><div class="pin"><input data-in="p" data-i="${i}" inputmode="decimal" value="${plain(l.p)}" aria-label="السعر"></div><span class="lt num" id="lt${i}">${fmt(num(l.q)*num(l.p))}</span></div></div>`}
 function linesHtml(){const L=ui.ed.L;if(!L.length)return `<div class="empty">${ui.ed.k==='wret'&&!ui.ed.jid?'اختر المشروع لتظهر مواده':ui.ed.k==='wret'?'لا مواد مصروفة لهذا المشروع بعد':'ابحث عن مادة واضغطها لإضافتها هنا'}</div>`;
