@@ -43,7 +43,7 @@ function showTx(id){const t=M.tx[id];if(!t)return;const K=KINDS[t.k],p=M.parties
   ui.share={name:`${K.t}-${t.no}`,title:`${K.t} ${t.no}`,text:txText(t),inner:txInner(t)};
   const phones=[];if(p&&p.ph)phones.push(['',p.ph]);if(j&&j.ph&&j.ph!==(p&&p.ph))phones.push([' لصاحب المشروع',j.ph]);
   modal(`${K.t} #${t.no}${t.void?' (ملغاة)':''}`,`<div class="rcpt">${txInner(t).replace(/<div class="c"><svg.*?<\/svg><\/div>/,'').replace(/<h1>.*?<\/h1>/,'').replace(/<div class="c m">.*?<\/div><hr>/,'')}</div>
-  <div class="row" style="margin-top:12px">${phones.length?phones.map(([l,ph])=>waLink(ph,ui.share.text,'واتساب'+l)).join(''):waLink('',ui.share.text,'واتساب')}${imgBtn()}
+  ${t.wo?`<p class="mute" style="margin:8px 0 0;font-size:14px">سجّلها: ${esc(stfName(t.wo))}</p>`:''}<div class="row" style="margin-top:12px">${phones.length?phones.map(([l,ph])=>waLink(ph,ui.share.text,'واتساب'+l)).join(''):waLink('',ui.share.text,'واتساب')}${imgBtn()}
    <button type="button" class="btn" data-act="copyText">نسخ</button><button type="button" class="btn" data-act="printIt">طباعة / حفظ</button>${btBtn()}
    ${!t.void?`<button type="button" class="btn" data-act="${K.lines?'editTx':'editV'}" data-id="${sid}">تعديل</button>`:''}
    ${t.k==='sale'&&!t.void?`<button type="button" class="btn" data-act="retTx" data-id="${sid}">مرتجع منها</button>`:''}
@@ -108,6 +108,6 @@ function voucher(k,o={},editId){const old=editId&&M.tx[editId];const K=KINDS[k];
     if((k==='rcpt'||k==='pay')&&!v.pid)return toast('اختر الحساب','bad');
     const t={id:old?old.id:uid(),k,no:old?old.no:(M.max[k]||0)+1,d:(E.d.value||tstr()).replace('T',' ').slice(0,16),doc:old?old.doc:pickDoc(),
       pid:v.pid||null,jid:(E.jid&&E.jid.value)||null,amt,pm:E.pm?E.pm.value:'cash',ec:E.ec?E.ec.value:null,dir:E.mv?MV[E.mv.value][2]:null,acc:E.mv&&MV[E.mv.value][1]==='bank'?'bank':null,tr:E.mv&&MV[E.mv.value][3]?1:null,note:E.note.value.trim(),void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
-    if(yrDate(t.d))return toast(yrMsg(),'bad');
+    if(yrDate(t.d))return toast(yrMsg(),'bad');Object.assign(t,old&&old.wo?{wo:old.wo}:stfWho());
     put('days',t.id,t,t.doc);done(m);toast('تم الحفظ');showTx(t.id)};
 }

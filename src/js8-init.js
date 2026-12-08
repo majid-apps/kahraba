@@ -78,7 +78,7 @@ const ACT={...REQ_ACT,
   deskInstall:async()=>{const d=await CAP.desk;try{await d.install.request()}catch(e){toast('تعذّر التثبيت','bad')}}
 };
 const KEEP=new Set(['rqAdd','copyText','printIt','shareImg','btPrint','qp','qm','ldel','unit','add','edcat','pfull','pnone']);
-document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const f=ACT[a.dataset.act];if(!f)return;e.preventDefault();
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const f=ACT[a.dataset.act];if(!f)return;e.preventDefault();if(!staffGuard(a))return;
   const mb=a.closest('.mback');if(mb&&!KEEP.has(a.dataset.act))mb.close();f(a,e)});
 const IN={...REQ_IN,
   edq:el=>{ui.ed.q=el.value;ui.ed.sel=0;$('#ed-res').innerHTML=resHtml()},
@@ -120,6 +120,7 @@ function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){op
   if(h.startsWith('sync=')){SY.join=h.slice(5);history.replaceState(null,'',location.pathname+location.search+'#home');h='home';if(S.mode!=='loading')syJoin()}if(h.startsWith('ai=')){if(LS.get(ROLEK,null)!=='shop')setRole('shop');try{ui.aiIn=decodeURIComponent(h.slice(3)).trim()}catch(e){ui.aiIn=''}history.replaceState(null,'',location.pathname+location.search+'#ai');h='ai'}ui.goAi=h==='ai';if(ui.goAi)h='settings';if(!VIEWS.includes(h))h='home';
   if(!ui.keep&&h!==ui.view){ui.job=null;ui.party=null}ui.keep=false;
   if(h==='sell'&&S.vk)h='docs';
+  if(isEmp()&&!STAFF_VIEWS.includes(h))h='home';
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
@@ -143,7 +144,7 @@ function afterData(){syncBadge();
 
 /* ما ينتظر الإرسال والمسودة: لا يُقرأ في الأرشيف المفتوح (لا يُكتب فيه شيء) */
 const loadPend=()=>{S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);const d=LS.get(DRAFTK,null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d};
-async function init(){lockNow();S.vk=SS.get(VIEWK)||'';
+async function init(){{const w=LS.get(WHOK,''),e=stfAll()[w];S.who=w&&e&&!e.off?w:'';document.body.classList.toggle('staff',isEmp())}lockNow();S.vk=SS.get(VIEWK)||'';
   if(!S.vk)loadPend();
   calc();addEventListener('hashchange',route);route();
   const has=!!(window.claude&&typeof window.claude.use==='function');

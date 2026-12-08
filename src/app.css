@@ -260,3 +260,4 @@ ul.news{padding-inline-start:20px;margin:0 0 12px}ul.news li{margin:8px 0;line-h
 .viewbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px max(3vw,14px);padding-top:max(8px,env(safe-area-inset-top));background:#e3b23c;color:#16171a;font-weight:700;font-size:14px}
 .viewbar .btn{background:#16171a;color:#fff;border-color:#16171a;min-height:36px;padding:4px 14px;font-size:14px}
 body.viewing #nav a[data-v=sell]{display:none}
+body.staff #nav [data-v=buy],body.staff #nav [data-v=cash],body.staff #nav [data-v=more],body.staff [data-act=new][data-k=buy],body.staff [data-act=new][data-k=bret],body.staff [data-act=new][data-k=po],body.staff [data-act=vch][data-k=exp],body.staff [data-act=vch][data-k=pay],body.staff [data-act=vch][data-k=cash],body.staff [data-act=new][data-k=adj]{display:none}

@@ -280,6 +280,7 @@ ul.news{padding-inline-start:20px;margin:0 0 12px}ul.news li{margin:8px 0;line-h
 .viewbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px max(3vw,14px);padding-top:max(8px,env(safe-area-inset-top));background:#e3b23c;color:#16171a;font-weight:700;font-size:14px}
 .viewbar .btn{background:#16171a;color:#fff;border-color:#16171a;min-height:36px;padding:4px 14px;font-size:14px}
 body.viewing #nav a[data-v=sell]{display:none}
+body.staff #nav [data-v=buy],body.staff #nav [data-v=cash],body.staff #nav [data-v=more],body.staff [data-act=new][data-k=buy],body.staff [data-act=new][data-k=bret],body.staff [data-act=new][data-k=po],body.staff [data-act=vch][data-k=exp],body.staff [data-act=vch][data-k=pay],body.staff [data-act=vch][data-k=cash],body.staff [data-act=new][data-k=adj]{display:none}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').querySelector('thead tr');c.dataset.l=h&&h.cells[i]?h.cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
@@ -312,7 +313,7 @@ body.viewing #nav a[data-v=sell]{display:none}
 <div id="print"></div>
 <script>
 (()=>{'use strict';
-const BUILD="8/12 22:21";
+const BUILD="8/12 22:34";
 /* ---------- أدوات عامة ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -494,7 +495,7 @@ function doRebuild(){
   m.yr=yrFrom(docs);
   if(!String(m.set.name||'').trim()||m.set.name==='محل الكهرباء')m.set.name=DEF.name;
   if(!String(m.set.phone||'').trim())m.set.phone=DEF.phone;
-  M=m;calc();afterData();olKick();ptKick();
+  M=m;calc();afterData();olKick();ptKick();staffSync();
 }
 /* إقفال السنة (js7d-year.js): الرأس meta/yr {to: آخر يوم مُقفل، pto: الإقفال قبله، p: خانة الأرصدة yr/a أو yr/b، at، start: أول يوم في الدفتر،
    n: عدد المؤرشف، dc وdbk: الصندوق والمحفظة، bu، hist، prev}. الخانة فيها أثر الحركات المؤرشفة على كل رصيد، سجلاً لكل مادة وحساب ومشروع،
@@ -752,7 +753,7 @@ function barsHtml(from,to,days){const n=Math.round((pdate(to)-pdate(from))/864e5
   const td=dstr();return `<div class="bars" role="img" aria-label="المبيعات اليومية">${ds.map(([d,v])=>`<div class="${d===td?'td':''}" title="${fdate(d)}: ${fmt(v)}"><i>${v&&n<=16?short(v):''}</i><span style="height:${mx?Math.max(1,v/mx*100):0}%"></span><em>${n<=16||+d.slice(8)%5===1?+d.slice(8):''}</em></div>`).join('')}</div>`}
 const hbars=(rows,fmtv=fmt)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(([l,v])=>`<div class="hbar"><span>${esc(l)}</span><span class="b"><i style="width:${Math.max(0,v)/mx*100}%"></i></span><b class="num">${fmtv(v)}</b></div>`).join('')};
 const navIcon=v=>{const s=$(`#nav a[data-v="${v}"] svg`);return s?s.outerHTML:''};
-function banner(){if(S.mode==='view')return '';let h=(ui.view==='home'?newsBox():'')+ptBanner();
+function banner(){if(S.mode==='view')return '';let h=(ui.view==='home'?newsBox():'')+ptBanner()+(isEmp()&&ui.view==='home'?`<div class="banner">أنت: <b>${esc(stfName(S.who))}</b>. <button type="button" class="lnk" data-act="pinLock">تبديل المستخدم</button></div>`:'');
   if(S.mode==='local'&&!SY.on)h+=SY.ok?`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. <a href="#settings">شغّل المزامنة</a> لتُحفظ على السيرفر مشفّرة وتعمل من أكثر من جوال.</div>`:`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
   if(SY.on&&SY.err&&SY.err!=='net'&&SY.err!=='rate')h+=`<div class="banner bad">المزامنة متوقفة: ${esc(syErrTxt(SY.err))}.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
@@ -772,8 +773,7 @@ V.home=()=>{const td=dstr(),a=agg(td,td);
    <div class="hero-top"><div><small>${new Date().getHours()<12?'صباح الخير':'مساء الخير'}</small><h1>${esc(M.set.name||DEF.name)}</h1></div><span class="hero-date">${DAYS[new Date().getDay()]}<b class="num">${fdate(td)}</b></span></div>
    <div class="hero-main"><small>مبيعات اليوم · ${esc(cur())}</small><b class="num">${fmt(a.rev)}</b><span>${a.cnt} فاتورة${a.ret?` · مرتجع ${fmt(a.ret)}`:''}</span></div>
    <div class="hero-stats">
-    <a href="#reports"><small>ربح اليوم</small><b class="num">${fmt(a.gp)}</b></a>
-    <a href="#cash"><small>الصندوق</small><b class="num">${fmt(M.cash)}</b></a>
+    ${isEmp()?'':`<a href="#reports"><small>ربح اليوم</small><b class="num">${fmt(a.gp)}</b></a><a href="#cash"><small>الصندوق</small><b class="num">${fmt(M.cash)}</b></a>`}
     <a href="#people"><small>ديون لنا</small><b class="num">${fmt(debt)}</b></a></div></section>
   <div class="sell2">
    <button type="button" class="gold" data-act="new" data-k="sale" data-lv="r">${QI.cart}<span><b>بيع مفرق</b><small>بالقطعة للزبون</small></span></button>
@@ -827,7 +827,7 @@ function jobView(id){const j=M.jobs[id],a=M.ja[id],rem=jobRem(id);const {rows,tx
    <button type="button" class="btn" data-act="jobEdit" data-id="${esc(id)}">تعديل</button>
    <button type="button" class="btn" data-act="jobClose" data-id="${esc(id)}">${j.st==='closed'?'إعادة فتح':'إنهاء المشروع'}</button></div>
   <section class="sec"><h2>المواد: مصروف − مرتجع = صافي</h2>${rows.length?`<div class="scroll"><table><thead><tr><th>المادة</th><th class="n">مصروف</th><th class="n">مرتجع</th><th class="n">صافي</th><th class="n hm">السعر</th><th class="n">القيمة</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${fq(r.iq)}</td><td class="n">${r.rq?fq(r.rq):'—'}</td><td class="n"><b>${fq(r.nq)}</b> <small class="hm">${esc(r.u||'')}</small></td><td class="n hm">${fmt(r.p)}</td><td class="n">${fmt(r.nv)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td></td><td></td><td></td><td class="hm"></td><td class="n">${fmt(a.iss-a.ret)}</td></tr></tfoot></table></div>`:'<div class="empty">لم يُصرف شيء بعد</div>'}</section>
-  ${rows.length?`<p class="mute" style="font-size:14px">ربح المحل من هذا المشروع: <b class="num">${fmt(a.iss-a.ret-a.disc-rows.reduce((s,r)=>s+(r.i?r.nq*r.c:0),0))}</b></p>`:''}
+  ${rows.length&&!isEmp()?`<p class="mute" style="font-size:14px">ربح المحل من هذا المشروع: <b class="num">${fmt(a.iss-a.ret-a.disc-rows.reduce((s,r)=>s+(r.i?r.nq*r.c:0),0))}</b></p>`:''}
   <section class="sec"><h2>الحركات</h2>${txList(txs.slice().reverse(),'لا حركات بعد')}</section>`}
 
 V.items=()=>{const f=ui.f.items||(ui.f.items={q:'',cat:'',flt:'all',lim:150});ui.live=()=>{$('#il').innerHTML=itemRows()};
@@ -835,7 +835,7 @@ V.items=()=>{const f=ui.f.items||(ui.f.items={q:'',cat:'',flt:'all',lim:150});ui
   return `${banner()}<div class="head"><h1>المواد <small class="num">(${M.itemList.length})</small></h1><button type="button" class="btn pri" data-act="itemNew">+ مادة</button><button type="button" class="btn" data-act="itemsMenu">أدوات…</button></div>
   <div class="row" style="margin-bottom:8px"><input class="grow" data-in="iq" placeholder="ابحث بالاسم أو الكود" value="${esc(f.q)}" autocomplete="off"><div class="seg">${seg('iflt',[['all','الكل'],['low','ناقص'],['out','نفد']],f.flt)}</div></div>
   <div class="chips" style="margin-bottom:10px">${['',...cats()].map(c=>`<button type="button" class="chip${f.cat===c?' on':''}" data-act="icat" data-v="${esc(c)}">${c?esc(c):'كل التصنيفات'}</button>`).join('')}</div>
-  <p class="mute" style="margin:0 0 8px;font-size:14px">قيمة المخزون بسعر الكلفة: <b class="num">${fmt(val)}</b> ${esc(cur())}${rate()?` · الدولار = ${fmt(rate())}`:''}</p>
+  <p class="mute" style="margin:0 0 8px;font-size:14px" ${isEmp()?'hidden':''}>قيمة المخزون بسعر الكلفة: <b class="num">${fmt(val)}</b> ${esc(cur())}${rate()?` · الدولار = ${fmt(rate())}`:''}</p>
   <div id="il">${itemRows()}</div>`};
 function itemRows(){const f=ui.f.items,qs=norm(f.q).split(' ').filter(Boolean);
   if(!M.itemList.length)return `<div class="empty"><p style="margin-top:0">لا مواد بعد.</p><div class="row" style="justify-content:center"><button type="button" class="btn pri" data-act="starter">أضف قائمة مواد كهربائية جاهزة</button><button type="button" class="btn" data-act="scanItems">📷 من صورة فاتورة أو بالصوت</button><button type="button" class="btn" data-act="importItems">لصق من إكسل</button></div></div>`;
@@ -1096,7 +1096,7 @@ async function edSave(){const ed=ui.ed,K=KINDS[ed.k];if(yrDate(ed.d||tstr()))ret
   if(old&&old.k==='issue'&&old.jid){const over=jobOver(old.jid,ed.jid===old.jid?L:[],1,old);if(over.length&&!(await ask(`بعد هذا التعديل تصبح الزوائد التي أعادتها الورشة أكثر من المصروف (${over.join('، ')}). الحفظ على كل حال؟`,'حفظ')))return}
   const t={id:ed.id||uid(),k:ed.k,no:old?old.no:(M.max[ed.k]||0)+1,d:(ed.d||tstr()).slice(0,16),doc:old?old.doc:pickDoc(),pid:ed.pid||null,jid:ed.jid||null,lv:ed.lv||null,
     L:L.map(l=>({i:l.i||null,n:String(l.n||'').trim(),u:l.u||'',f:num(l.f)||1,q:r3(num(l.q)),p:r2(num(l.p)),c:r2(num(l.c))})),
-    disc:r2(c.disc),tot:c.tot,paid:r2(paid),pm:K.pay?ed.pm:null,note:String(ed.note||'').trim(),ref:ed.ref||null,rq:ed.rq||(old&&old.rq)||null,void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
+    disc:r2(c.disc),tot:c.tot,paid:r2(paid),pm:K.pay?ed.pm:null,note:String(ed.note||'').trim(),ref:ed.ref||null,rq:ed.rq||(old&&old.rq)||null,void:false,at:old?old.at:Date.now(),ed:old?Date.now():null,...(old&&old.wo?{wo:old.wo}:stfWho())};
   const ops=[['days',t.id,t,t.doc]];
   if(t.k==='buy'&&M.set.upcost!==false)for(const l of t.L){const it=l.i&&M.items[l.i];if(it){const pc=l.p/(num(l.f)||1);if(Math.abs(costOf(it)-pc)>0.009)ops.push(['cat',it.id,{...it,cost:it.usd?r2(pc/(rate()||1)):r2(pc),at:Date.now()}])}}
   ui.ed=null;clearDraft();putMany(ops);
@@ -1148,7 +1148,7 @@ function showTx(id){const t=M.tx[id];if(!t)return;const K=KINDS[t.k],p=M.parties
   ui.share={name:`${K.t}-${t.no}`,title:`${K.t} ${t.no}`,text:txText(t),inner:txInner(t)};
   const phones=[];if(p&&p.ph)phones.push(['',p.ph]);if(j&&j.ph&&j.ph!==(p&&p.ph))phones.push([' لصاحب المشروع',j.ph]);
   modal(`${K.t} #${t.no}${t.void?' (ملغاة)':''}`,`<div class="rcpt">${txInner(t).replace(/<div class="c"><svg.*?<\/svg><\/div>/,'').replace(/<h1>.*?<\/h1>/,'').replace(/<div class="c m">.*?<\/div><hr>/,'')}</div>
-  <div class="row" style="margin-top:12px">${phones.length?phones.map(([l,ph])=>waLink(ph,ui.share.text,'واتساب'+l)).join(''):waLink('',ui.share.text,'واتساب')}${imgBtn()}
+  ${t.wo?`<p class="mute" style="margin:8px 0 0;font-size:14px">سجّلها: ${esc(stfName(t.wo))}</p>`:''}<div class="row" style="margin-top:12px">${phones.length?phones.map(([l,ph])=>waLink(ph,ui.share.text,'واتساب'+l)).join(''):waLink('',ui.share.text,'واتساب')}${imgBtn()}
    <button type="button" class="btn" data-act="copyText">نسخ</button><button type="button" class="btn" data-act="printIt">طباعة / حفظ</button>${btBtn()}
    ${!t.void?`<button type="button" class="btn" data-act="${K.lines?'editTx':'editV'}" data-id="${sid}">تعديل</button>`:''}
    ${t.k==='sale'&&!t.void?`<button type="button" class="btn" data-act="retTx" data-id="${sid}">مرتجع منها</button>`:''}
@@ -1213,14 +1213,14 @@ function voucher(k,o={},editId){const old=editId&&M.tx[editId];const K=KINDS[k];
     if((k==='rcpt'||k==='pay')&&!v.pid)return toast('اختر الحساب','bad');
     const t={id:old?old.id:uid(),k,no:old?old.no:(M.max[k]||0)+1,d:(E.d.value||tstr()).replace('T',' ').slice(0,16),doc:old?old.doc:pickDoc(),
       pid:v.pid||null,jid:(E.jid&&E.jid.value)||null,amt,pm:E.pm?E.pm.value:'cash',ec:E.ec?E.ec.value:null,dir:E.mv?MV[E.mv.value][2]:null,acc:E.mv&&MV[E.mv.value][1]==='bank'?'bank':null,tr:E.mv&&MV[E.mv.value][3]?1:null,note:E.note.value.trim(),void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
-    if(yrDate(t.d))return toast(yrMsg(),'bad');
+    if(yrDate(t.d))return toast(yrMsg(),'bad');Object.assign(t,old&&old.wo?{wo:old.wo}:stfWho());
     put('days',t.id,t,t.doc);done(m);toast('تم الحفظ');showTx(t.id)};
 }
 
 /* ---------- الإعدادات والنسخ الاحتياطي وأدوات المواد ---------- */
 V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   if(S.mode==='view')return `<div class="head"><h1>الإعدادات</h1></div><section class="card"><h2>أرشيف للقراءة فقط</h2><p style="margin-top:0">تتصفح الآن أرشيف ${esc(S.arch&&S.arch.to?yrName(S.arch.to):'')}: كل الفواتير والكشوف والتقارير كما كانت يوم الإقفال، ولا يُسجَّل فيه شيء.</p><div class="row"><button type="button" class="btn pri" data-act="viewExit">خروج من الأرشيف</button></div></section>`;
-  ui.after=async()=>{syPanel();yrPanel();aiPanel();pinPanel();btPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
+  ui.after=async()=>{syPanel();yrPanel();aiPanel();pinPanel();staffPanel();btPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
     try{const st=await d.install.state();if(st==='available'){box.hidden=false;box.innerHTML='<h2>برنامج على الكمبيوتر</h2><p class="mute">ثبّته كبرنامج مستقل بنافذته وأيقونته على كمبيوتر المحل.</p><button type="button" class="btn pri" data-act="deskInstall">تثبيت على الكمبيوتر</button>'}}catch(e){}};
   return `${banner()}<div class="head"><h1>الإعدادات</h1></div>
   <section class="card" style="margin-bottom:16px"><h2>حفظ البيانات</h2><p style="margin-bottom:0">${S.mode==='cloud'?'البيانات محفوظة في السحابة على حسابك في Claude، وتظهر على كل أجهزتك.':SY.on?'البيانات على هذا الجوال، ومتزامنة مع أجهزة المحل الأخرى عبر السيرفر (مشفّرة).':'البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية بانتظام.'}${S.out.length?` · ${S.out.length} عملية بانتظار الإرسال.`:''}</p>
@@ -1248,7 +1248,7 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   <section class="card sec"><h2>النسخ الاحتياطي والنقل</h2><p class="mute" style="margin-top:0">أرسل نسخة من كل البيانات (المواد والحسابات والمشاريع والفواتير) إلى نفسك على واتساب أو إلى Google Drive، فتبقى لو ضاع الجوال. الاستيراد يدمج النسخة مع الموجود ولا يحذف شيئاً.</p>
    <div class="row"><button type="button" class="btn pri" data-act="backupShare">إرسال نسخة احتياطية (واتساب / Drive)</button><button type="button" class="btn" data-act="backup">تنزيل نسخة احتياطية</button><button type="button" class="btn" data-act="backupCopy">نسخ البيانات</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">استيراد نسخة<input type="file" id="restore" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="btn" data-act="exportItems">تصدير المواد (CSV)</button></div></section>
   <section class="card sec" id="yr" hidden></section>
-  <section class="card sec" id="lk" hidden></section>
+  <section class="card sec" id="lk" hidden></section><section class="card sec" id="stf" hidden></section>
   <section class="card sec" id="bt" hidden></section>
   <section class="card sec" id="ai" hidden></section>
   <section class="card sec" id="desk" hidden></section>
@@ -2421,21 +2421,21 @@ const pinDig=v=>toLat(v).replace(/\D/g,'');
 async function pinHash(pin,salt){const k=await crypto.subtle.importKey('raw',TE.encode(String(pin)),'PBKDF2',false,['deriveBits']);
   return b64u(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:ub64u(salt),iterations:120000,hash:'SHA-256'},k,256)))}
 const pinSalt=()=>b64u(crypto.getRandomValues(new Uint8Array(16)));
-function lockNow(){if(LK.on||!pinCfg()||LS.get(ROLEK,null)!=='shop')return false;LK.on=true;
+function lockNow(){if(LK.on||!lkNeeded()||LS.get(ROLEK,null)!=='shop')return false;LK.on=true;
   const w=document.createElement('div');w.id='lock';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','البرنامج مقفل');
   w.innerHTML=`<div class="lock-box"><div class="lock-ic" aria-hidden="true">🔒</div><h1>${esc(M.set.name||DEF.name)}</h1><p class="mute" id="lk-m">أدخل رمز القفل</p>
-   <form id="lk-f"><input id="lk-p" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="الرمز"><button class="btn pri" style="width:100%">فتح</button></form>
+   <form id="lk-f">${stfIds().length?`<select id="lk-u" aria-label="المستخدم" style="width:100%;margin-bottom:8px"><option value="">المالك</option>${stfIds().filter(k=>!stfAll()[k].off).map(k=>`<option value="${esc(k)}">${esc(stfName(k))}</option>`).join('')}</select>`:''}<input id="lk-p" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="الرمز"><button class="btn pri" style="width:100%">فتح</button></form>
    <p class="neg" id="lk-e" aria-live="polite"></p><button type="button" class="lnk" id="lk-r">نسيت الرمز؟</button></div>`;
   document.body.appendChild(w);const ae=document.activeElement;if(ae&&ae.blur)ae.blur();
   const p=$('#lk-p',w),e=$('#lk-e',w);let rec=false;setTimeout(()=>p.focus(),60);
-  $('#lk-f',w).onsubmit=async ev=>{ev.preventDefault();const v=pinDig(p.value);if(!v)return;const c=pinCfg();if(!c)return unlock();
+  $('#lk-f',w).onsubmit=async ev=>{ev.preventDefault();const v=pinDig(p.value);if(!v)return;const u=$('#lk-u',w),who=u?u.value:'';if(!lkNeeded())return unlock();
     if(Date.now()<LK.wait)return e.textContent=`محاولات كثيرة؛ انتظر ${Math.ceil((LK.wait-Date.now())/1000)} ثانية`;
-    const ok=rec?!!(c.r&&await pinHash(v,c.r.s)===c.r.h):await pinHash(v,c.s)===c.h;
-    if(ok){if(rec){LS.del(PINK);toast('فُتح البرنامج وأُلغي القفل؛ ضع رمزاً جديداً من الإعدادات')}return unlock()}
+    const ok=await lkVerify(who,v,rec);
+    if(ok){if(rec){LS.del(PINK);const st=M.set.staff;if(st&&st.o)put('meta','staff',{...st,o:null});toast('فُتح البرنامج وأُلغي القفل؛ ضع رمزاً جديداً من الإعدادات')}lkLogin(who);return unlock()}
     p.value='';e.textContent=rec?'رمز الاسترجاع غير صحيح':'الرمز غير صحيح';if(++LK.bad>=5){LK.bad=0;LK.wait=Date.now()+30000;e.textContent='محاولات كثيرة؛ انتظر 30 ثانية'}};
   $('#lk-r',w).onclick=()=>{rec=!rec;$('#lk-m',w).textContent=rec?'أدخل رمز الاسترجاع (8 أرقام) الذي حفظته عند وضع القفل':'أدخل رمز القفل';$('#lk-r',w).textContent=rec?'رجوع إلى رمز القفل':'نسيت الرمز؟';p.maxLength=rec?8:12;p.value='';e.textContent='';p.focus()};
   return true}
-function unlock(){LK.on=false;LK.bad=0;const w=$('#lock');if(w)w.remove();if(ui.view==='settings')pinPanel()}
+function unlock(){LK.on=false;LK.bad=0;const w=$('#lock');if(w)w.remove();render()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){LK.hid=Date.now();return}
   const c=pinCfg();if(c&&LK.hid&&Date.now()-LK.hid>=num(c.t)*60000)lockNow();LK.hid=0});
 const rcCode=()=>{const a=crypto.getRandomValues(new Uint32Array(2));return String(a[0]%1e4).padStart(4,'0')+String(a[1]%1e4).padStart(4,'0')};
@@ -2454,13 +2454,13 @@ function pinSet(){const c=pinCfg();
     const p1=pinDig(E.p1.value);if(p1.length<4||p1.length>12)return toast('الرمز من 4 إلى 12 رقماً','bad');if(p1!==pinDig(E.p2.value))return toast('الرمزان غير متطابقين','bad');
     const s=pinSalt(),cfg={s,h:await pinHash(p1,s),t:c?num(c.t):5,r:c&&c.r};let rc='';
     if(!cfg.r){rc=rcCode();const rs=pinSalt();cfg.r={s:rs,h:await pinHash(rc,rs)}}
-    LS.set(PINK,cfg);done(m);pinPanel();if(rc)pinRecShow(rc);else toast('تم تغيير الرمز')}}
+    LS.set(PINK,cfg);staffOwner(cfg);done(m);pinPanel();if(rc)pinRecShow(rc);else toast('تم تغيير الرمز')}}
 function pinRecShow(rc){const t=`رمز استرجاع قفل برنامج ${M.set.name||DEF.name}: ${rc}`;
   const m=modal('احفظ رمز الاسترجاع',`<p style="margin-top:0">القفل يعمل الآن. إن نسيت رمز القفل تفتح البرنامج بهذا الرمز، فاحفظه في مكان آمن (رسالة لنفسك مثلاً):</p>
    <p class="num" id="lk-rc" style="font-size:30px;text-align:center;letter-spacing:4px;margin:10px 0" dir="ltr">${rc.slice(0,4)} ${rc.slice(4)}</p>
    <div class="row"><a class="btn pri" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">إرسال لنفسي على واتساب</a><button type="button" class="btn" data-c>نسخ</button></div>`);
   m.querySelector('[data-c]').onclick=()=>copy(rc)}
-function pinOff(){const c=pinCfg();if(!c)return;
+function pinOff(){const c=pinCfg();if(!c)return;if(stfOn())return toast('احذف الموظفين أولاً: رمزك يحمي صلاحياتهم','bad');
   const m=modal('إلغاء القفل',`<form><div class="fld"><label>الرمز الحالي</label><input name="old" type="password" inputmode="numeric" autocomplete="off"></div><div class="row end"><button class="btn pri">إلغاء القفل</button></div></form>`);
   $('form',m).onsubmit=async e=>{e.preventDefault();if(await pinHash(pinDig(e.target.elements.old.value),c.s)!==c.h)return toast('الرمز غير صحيح','bad');
     LS.del(PINK);done(m);pinPanel();toast('أُلغي القفل')}}
@@ -2475,7 +2475,8 @@ const NEWS=[
   [5,'إرسال الفاتورة وكشف الحساب صورةً على واتساب (زر «إرسال كصورة»)، والطباعة على طابعة إيصالات بلوتوث (زر «طباعة بلوتوث»، وعرض الورق من الإعدادات).'],
   [6,'تقارير أعمق (التقارير): المواد الأربح وما بيع بأقل من كلفته والراكدة، والزبائن والورشات بمشترياتهم ومدة سدادهم، واقتراح الطلبية لكل مورد حسب سرعة البيع، ومقارنة الملخص بالفترة السابقة.'],
   [7,'إقفال السنة (الإعدادات ← إقفال السنة والأرشيف): تُحفظ أرصدة آخر السنة وتنتقل حركاتها إلى أرشيف يُفتح للقراءة متى شئت، فيبقى البرنامج سريعاً بعد سنوات من العمل.'],
-  [8,'رابط حساب لكل ورشة أو زبون (صفحة الحساب ← «🔗 رابط حسابه»): يرى فيه رصيده ومشاريعه وكشف حسابه، ويختار المواد فيصل طلبه إليك مباشرة (تنبيه «طلب مواد جديد» في الرئيسية)، ويصله تسعيرك فيه.']];
+  [8,'رابط حساب لكل ورشة أو زبون (صفحة الحساب ← «🔗 رابط حسابه»): يرى فيه رصيده ومشاريعه وكشف حسابه، ويختار المواد فيصل طلبه إليك مباشرة (تنبيه «طلب مواد جديد» في الرئيسية)، ويصله تسعيرك فيه.'],
+  [9,'الموظفون (الإعدادات ← الموظفون): لكل موظف اسم ورمز، يبيع ويقبض ويصرف للورشات فقط: لا يرى الأرباح ولا الصندوق ولا التقارير، ولا يلغي ولا يعدّل، وتعرف من سجّل كل حركة.']];
 const newsTop=NEWS.reduce((m,x)=>Math.max(m,x[0]),0);
 /* الجديد الذي لم يره صاحب المحل؛ وجوال جديد (بلا بيانات عند أول عرض للرئيسية) لا جديد عليه */
 function newsNew(){if(LS.get(ROLEK,null)!=='shop')return [];const seen=LS.get(NEWSK,null);
@@ -3014,6 +3015,70 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){ptPoll();
 addEventListener('online',()=>{ptPoll();ptKick(3000)});
 setTimeout(()=>ptPoll(),4000);
 
+/* ---------- الموظفون: اسم ورمز لكل موظف، وصلاحيات محدودة، وسجل بمن سجّل ماذا ----------
+   القائمة في إعدادات المحل (M.set.staff: {معرّف: {n الاسم، s وh بصمة الرمز، off موقوف}, o: بصمة رمز المالك}) فتصل أجهزة المحل بالمزامنة،
+   ونسخة منها على كل جهاز (kh:staff) يقرؤها شاشة القفل قبل تحميل البيانات. شاشة القفل تختار المستخدم (المالك أو موظف) وتطلب رمزه.
+   الموظف يبيع ويقبض ويصرف للورشات ويسجّل المرتجعات، ولا يرى الربح ولا الكلفة ولا الصندوق ولا التقارير ولا الإعدادات، ولا يلغي ولا يعدّل ولا يحذف.
+   كل حركة يسجّلها تحمل wo (معرّفه) فيظهر في سجله ونافذة الحركة. هذه حماية داخل البرنامج لا تمنع من يعبث بالجهاز نفسه. */
+const STAFFC='kh:staff',WHOK='kh:who';
+const STAFF_VIEWS=['home','sell','jobs','items','people','docs','order','reply','acct'];
+const STAFF_NEW=['sale','sret','issue','wret','quote'];
+const STAFF_DENY=new Set(['voidTx','unvoid','item','quickItem','partyEdit','jobNew','jobEdit','jobClose','editTx','editV','bankSet','backup','backupCopy','backupShare','exportItems','scanItems','syStart','syStop','syDrop','retryDead','copyDead','poLow','lateList','repShare','dayShare','ptShare','ptInbox','shareOrderLink','yrClose','yrUndo']);
+const stfAll=()=>{const c=LS.get(STAFFC,null);return c&&typeof c==='object'?c:{}};
+const stfIds=()=>Object.keys(stfAll()).filter(k=>k!=='o'&&stfAll()[k]&&typeof stfAll()[k].n==='string');
+const stfOn=()=>stfIds().length>0;
+const stfName=id=>{const e=stfAll()[id];return e&&e.n?e.n:'موظف سابق'};
+const isEmp=()=>!!S.who;
+/* لجوال هذا المحل: نسخة قائمة الموظفين وتحقق من أن الموظف المسجَّل ما زال صالحاً */
+function staffSync(){if(S.mode!=='local'||LS.get(ROLEK,null)!=='shop')return;
+  const s=M.set.staff&&typeof M.set.staff==='object'?M.set.staff:null,j=s?JSON.stringify(s):'';
+  if(j!==JSON.stringify(LS.get(STAFFC,null)||null)||(!s&&LS.get(STAFFC,null))){if(s)LS.set(STAFFC,s);else LS.del(STAFFC)}
+  if(S.who){const e=s&&s[S.who];if(!e||e.off){S.who='';LS.del(WHOK);if(stfOn()||pinCfg())lockNow()}}
+  document.body.classList.toggle('staff',isEmp())}
+const lkNeeded=()=>!!pinCfg()||stfOn();
+/* تحقق من رمز مستخدم: who '' = المالك. المالك بصمة هذا الجوال أو بصمة المزامنة؛ ولا رمز للمالك أصلاً = يُفتح له */
+async function lkVerify(who,v,rec){const c=pinCfg(),st=stfAll();
+  if(!who){const oc=c||(st.o&&typeof st.o.s==='string'?st.o:null);if(!oc)return true;
+    return rec?!!(c&&c.r&&await pinHash(v,c.r.s)===c.r.h):await pinHash(v,oc.s)===oc.h}
+  const e=st[who];return !rec&&!!e&&!e.off&&typeof e.s==='string'&&await pinHash(v,e.s)===e.h}
+function lkLogin(who){S.who=who||'';if(who)LS.set(WHOK,who);else LS.del(WHOK);document.body.classList.toggle('staff',isEmp());ui.job=null;ui.party=null;
+  if(isEmp()&&!STAFF_VIEWS.includes(ui.view)){ui.view='home';history.replaceState(null,'','#home')}}
+/* المالك: بصمته تصل الأجهزة الأخرى مع القائمة (لتبديل المستخدم عليها) */
+function staffOwner(cfg){const st=M.set.staff;if(!st||typeof st!=='object'||!stfIds().length)return;put('meta','staff',{...st,o:{s:cfg.s,h:cfg.h}})}
+function staffGuard(a){if(!isEmp())return true;const k=a.dataset.act;
+  if(STAFF_DENY.has(k)){toast('هذا الإجراء لصاحب المحل','bad');return false}
+  if(k==='new'&&a.dataset.k&&!STAFF_NEW.includes(a.dataset.k)){toast('هذا الإجراء لصاحب المحل','bad');return false}
+  if(k==='vch'&&a.dataset.k!=='rcpt'){toast('هذا الإجراء لصاحب المحل','bad');return false}
+  return true}
+const stfWho=()=>isEmp()?{wo:S.who}:{};
+
+/* ---------- لوحة الإعدادات (المالك) ---------- */
+const stfDay=id=>{const d=dstr();let n=0,s=0;for(const t of M.list)if(t.wo===id&&t.d.slice(0,10)===d){n++;if(t.k==='sale'||t.k==='issue')s+=num(t.tot)}return {n,s}};
+function staffPanelHtml(){if(curRole()!=='shop'||S.mode!=='local'||isEmp()||!pinCan())return '';const st=M.set.staff&&typeof M.set.staff==='object'?M.set.staff:{},ids=Object.keys(st).filter(k=>k!=='o'&&st[k]&&st[k].n);
+  const rows=ids.map(id=>{const e=st[id],d=stfDay(id);return `<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><b>${esc(e.n)}</b>${e.off?' <span class="tag">موقوف</span>':''} <small class="mute">اليوم: ${fmt(d.n)} حركة${d.s?' · '+fmt(d.s)+' '+esc(cur()):''}</small>
+    <div class="row" style="margin-top:6px"><button type="button" class="btn" data-act="stfLog" data-id="${esc(id)}">السجل</button><button type="button" class="btn" data-act="stfPin" data-id="${esc(id)}">تغيير الرمز</button><button type="button" class="btn" data-act="stfOff" data-id="${esc(id)}">${e.off?'تفعيل':'إيقاف'}</button><button type="button" class="btn bad" data-act="stfDel" data-id="${esc(id)}">حذف</button></div></div>`}).join('');
+  return `<h2>الموظفون</h2><p class="mute" style="margin-top:0">لكل موظف اسم ورمز: يبيع ويقبض ويصرف للورشات ويسجّل المرتجعات، ولا يرى الأرباح ولا الكلفة ولا الصندوق ولا التقارير، ولا يلغي ولا يعدّل ولا يحذف. وتعرف من سجّل كل حركة. يُسأل عن الرمز عند فتح البرنامج. الحماية داخل البرنامج لا تمنع من يعبث بالجوال نفسه.</p>
+   ${rows}<div class="row" style="margin-top:10px"><button type="button" class="btn pri" data-act="stfAdd">+ إضافة موظف</button></div>`}
+function staffPanel(){const el=$('#stf');if(!el)return;const h=staffPanelHtml();el.hidden=!h;el.innerHTML=h}
+const stfSave=o=>{put('meta','staff',o);staffSync();staffPanel()};
+function stfForm(id){const st=M.set.staff&&typeof M.set.staff==='object'?M.set.staff:{},e=id&&st[id];
+  const m=modal(e?'تغيير رمز '+e.n:'إضافة موظف',`<form>${e?'':'<div class="fld"><label>اسم الموظف</label><input name="n" maxlength="40" autocomplete="off"></div>'}
+   <div class="g2"><div class="fld"><label>رمز الموظف (4 أرقام أو أكثر)</label><input name="p1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></div><div class="fld"><label>أعد كتابته</label><input name="p2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></div></div>
+   <p class="mute" style="font-size:14px;margin-top:0">يختار الموظف اسمه ويكتب رمزه عند فتح البرنامج. أعطه رمزه بنفسك.</p><div class="row end"><button class="btn pri">حفظ</button></div></form>`);
+  $('form',m).onsubmit=async ev=>{ev.preventDefault();const E=ev.target.elements,n=e?e.n:String(E.n.value||'').trim().slice(0,40);
+    if(!n)return toast('اكتب اسم الموظف','bad');if(!e&&Object.values(st).some(x=>x&&x.n===n))return toast('يوجد موظف بهذا الاسم','bad');
+    const p1=pinDig(E.p1.value);if(p1.length<4||p1.length>12)return toast('الرمز من 4 إلى 12 رقماً','bad');if(p1!==pinDig(E.p2.value))return toast('الرمزان غير متطابقين','bad');
+    const c=pinCfg(),s=pinSalt(),h=await pinHash(p1,s),k=e?id:uid();
+    stfSave({...st,[k]:{...(e||{}),n,s,h,at:Date.now()},...(c?{o:{s:c.s,h:c.h}}:{})});done(m);toast(e?'تم تغيير الرمز':'أُضيف الموظف: أعطه رمزه')}}
+function stfLog(id){const L=M.all.filter(t=>t.wo===id).slice(0,80);
+  modal('سجل '+stfName(id),L.length?`<div class="list">${L.map(t=>`<button type="button" class="li" data-act="tx" data-id="${esc(t.id)}"><span class="t"><b>${esc(KINDS[t.k].t)} #${t.no}${t.void?' (ملغاة)':''}</b><small>${esc(pname(t.pid)||'بلا حساب')} · ${fdate(t.d)} ${esc(t.d.slice(11,16))}</small></span><span class="v"><b class="num">${fmt(txAmount(t))}</b></span></button>`).join('')}</div>`:'<div class="empty">لم يسجّل حركات بعد</div>')}
+Object.assign(REQ_ACT,{
+  stfAdd:()=>{if(!pinCfg())return toast('ضع رمز قفل للبرنامج أولاً (قفل البرنامج): رمزك هو ما يحمي صلاحياتك','bad');stfForm(null)},
+  stfPin:a=>stfForm(a.dataset.id),stfLog:a=>stfLog(a.dataset.id),
+  stfOff:a=>{const st=M.set.staff||{},e=st[a.dataset.id];if(!e)return;stfSave({...st,[a.dataset.id]:{...e,off:e.off?0:1}})},
+  stfDel:async a=>{const st={...(M.set.staff||{})},e=st[a.dataset.id];if(!e||!(await ask(`حذف الموظف «${e.n}»؟ تبقى حركاته المسجّلة.`,'حذف',true)))return;delete st[a.dataset.id];
+    if(!Object.keys(st).some(k=>k!=='o'))stfSave(null);else stfSave(st)}});
+
 /* ---------- الأحداث ---------- */
 const ACT={...REQ_ACT,
   new:a=>openEd(a.dataset.k,{lv:a.dataset.lv,pid:a.dataset.pid,jid:a.dataset.job}),
@@ -3094,7 +3159,7 @@ const ACT={...REQ_ACT,
   deskInstall:async()=>{const d=await CAP.desk;try{await d.install.request()}catch(e){toast('تعذّر التثبيت','bad')}}
 };
 const KEEP=new Set(['rqAdd','copyText','printIt','shareImg','btPrint','qp','qm','ldel','unit','add','edcat','pfull','pnone']);
-document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const f=ACT[a.dataset.act];if(!f)return;e.preventDefault();
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const f=ACT[a.dataset.act];if(!f)return;e.preventDefault();if(!staffGuard(a))return;
   const mb=a.closest('.mback');if(mb&&!KEEP.has(a.dataset.act))mb.close();f(a,e)});
 const IN={...REQ_IN,
   edq:el=>{ui.ed.q=el.value;ui.ed.sel=0;$('#ed-res').innerHTML=resHtml()},
@@ -3136,6 +3201,7 @@ function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){op
   if(h.startsWith('sync=')){SY.join=h.slice(5);history.replaceState(null,'',location.pathname+location.search+'#home');h='home';if(S.mode!=='loading')syJoin()}if(h.startsWith('ai=')){if(LS.get(ROLEK,null)!=='shop')setRole('shop');try{ui.aiIn=decodeURIComponent(h.slice(3)).trim()}catch(e){ui.aiIn=''}history.replaceState(null,'',location.pathname+location.search+'#ai');h='ai'}ui.goAi=h==='ai';if(ui.goAi)h='settings';if(!VIEWS.includes(h))h='home';
   if(!ui.keep&&h!==ui.view){ui.job=null;ui.party=null}ui.keep=false;
   if(h==='sell'&&S.vk)h='docs';
+  if(isEmp()&&!STAFF_VIEWS.includes(h))h='home';
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
@@ -3159,7 +3225,7 @@ function afterData(){syncBadge();
 
 /* ما ينتظر الإرسال والمسودة: لا يُقرأ في الأرشيف المفتوح (لا يُكتب فيه شيء) */
 const loadPend=()=>{S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);const d=LS.get(DRAFTK,null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d};
-async function init(){lockNow();S.vk=SS.get(VIEWK)||'';
+async function init(){{const w=LS.get(WHOK,''),e=stfAll()[w];S.who=w&&e&&!e.off?w:'';document.body.classList.toggle('staff',isEmp())}lockNow();S.vk=SS.get(VIEWK)||'';
   if(!S.vk)loadPend();
   calc();addEventListener('hashchange',route);route();
   const has=!!(window.claude&&typeof window.claude.use==='function');

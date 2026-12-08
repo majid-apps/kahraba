@@ -137,7 +137,7 @@ async function edSave(){const ed=ui.ed,K=KINDS[ed.k];if(yrDate(ed.d||tstr()))ret
   if(old&&old.k==='issue'&&old.jid){const over=jobOver(old.jid,ed.jid===old.jid?L:[],1,old);if(over.length&&!(await ask(`بعد هذا التعديل تصبح الزوائد التي أعادتها الورشة أكثر من المصروف (${over.join('، ')}). الحفظ على كل حال؟`,'حفظ')))return}
   const t={id:ed.id||uid(),k:ed.k,no:old?old.no:(M.max[ed.k]||0)+1,d:(ed.d||tstr()).slice(0,16),doc:old?old.doc:pickDoc(),pid:ed.pid||null,jid:ed.jid||null,lv:ed.lv||null,
     L:L.map(l=>({i:l.i||null,n:String(l.n||'').trim(),u:l.u||'',f:num(l.f)||1,q:r3(num(l.q)),p:r2(num(l.p)),c:r2(num(l.c))})),
-    disc:r2(c.disc),tot:c.tot,paid:r2(paid),pm:K.pay?ed.pm:null,note:String(ed.note||'').trim(),ref:ed.ref||null,rq:ed.rq||(old&&old.rq)||null,void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
+    disc:r2(c.disc),tot:c.tot,paid:r2(paid),pm:K.pay?ed.pm:null,note:String(ed.note||'').trim(),ref:ed.ref||null,rq:ed.rq||(old&&old.rq)||null,void:false,at:old?old.at:Date.now(),ed:old?Date.now():null,...(old&&old.wo?{wo:old.wo}:stfWho())};
   const ops=[['days',t.id,t,t.doc]];
   if(t.k==='buy'&&M.set.upcost!==false)for(const l of t.L){const it=l.i&&M.items[l.i];if(it){const pc=l.p/(num(l.f)||1);if(Math.abs(costOf(it)-pc)>0.009)ops.push(['cat',it.id,{...it,cost:it.usd?r2(pc/(rate()||1)):r2(pc),at:Date.now()}])}}
   ui.ed=null;clearDraft();putMany(ops);

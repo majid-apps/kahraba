@@ -11,7 +11,7 @@ function barsHtml(from,to,days){const n=Math.round((pdate(to)-pdate(from))/864e5
   const td=dstr();return `<div class="bars" role="img" aria-label="المبيعات اليومية">${ds.map(([d,v])=>`<div class="${d===td?'td':''}" title="${fdate(d)}: ${fmt(v)}"><i>${v&&n<=16?short(v):''}</i><span style="height:${mx?Math.max(1,v/mx*100):0}%"></span><em>${n<=16||+d.slice(8)%5===1?+d.slice(8):''}</em></div>`).join('')}</div>`}
 const hbars=(rows,fmtv=fmt)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(([l,v])=>`<div class="hbar"><span>${esc(l)}</span><span class="b"><i style="width:${Math.max(0,v)/mx*100}%"></i></span><b class="num">${fmtv(v)}</b></div>`).join('')};
 const navIcon=v=>{const s=$(`#nav a[data-v="${v}"] svg`);return s?s.outerHTML:''};
-function banner(){if(S.mode==='view')return '';let h=(ui.view==='home'?newsBox():'')+ptBanner();
+function banner(){if(S.mode==='view')return '';let h=(ui.view==='home'?newsBox():'')+ptBanner()+(isEmp()&&ui.view==='home'?`<div class="banner">أنت: <b>${esc(stfName(S.who))}</b>. <button type="button" class="lnk" data-act="pinLock">تبديل المستخدم</button></div>`:'');
   if(S.mode==='local'&&!SY.on)h+=SY.ok?`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. <a href="#settings">شغّل المزامنة</a> لتُحفظ على السيرفر مشفّرة وتعمل من أكثر من جوال.</div>`:`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
   if(SY.on&&SY.err&&SY.err!=='net'&&SY.err!=='rate')h+=`<div class="banner bad">المزامنة متوقفة: ${esc(syErrTxt(SY.err))}.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
@@ -31,8 +31,7 @@ V.home=()=>{const td=dstr(),a=agg(td,td);
    <div class="hero-top"><div><small>${new Date().getHours()<12?'صباح الخير':'مساء الخير'}</small><h1>${esc(M.set.name||DEF.name)}</h1></div><span class="hero-date">${DAYS[new Date().getDay()]}<b class="num">${fdate(td)}</b></span></div>
    <div class="hero-main"><small>مبيعات اليوم · ${esc(cur())}</small><b class="num">${fmt(a.rev)}</b><span>${a.cnt} فاتورة${a.ret?` · مرتجع ${fmt(a.ret)}`:''}</span></div>
    <div class="hero-stats">
-    <a href="#reports"><small>ربح اليوم</small><b class="num">${fmt(a.gp)}</b></a>
-    <a href="#cash"><small>الصندوق</small><b class="num">${fmt(M.cash)}</b></a>
+    ${isEmp()?'':`<a href="#reports"><small>ربح اليوم</small><b class="num">${fmt(a.gp)}</b></a><a href="#cash"><small>الصندوق</small><b class="num">${fmt(M.cash)}</b></a>`}
     <a href="#people"><small>ديون لنا</small><b class="num">${fmt(debt)}</b></a></div></section>
   <div class="sell2">
    <button type="button" class="gold" data-act="new" data-k="sale" data-lv="r">${QI.cart}<span><b>بيع مفرق</b><small>بالقطعة للزبون</small></span></button>
@@ -86,7 +85,7 @@ function jobView(id){const j=M.jobs[id],a=M.ja[id],rem=jobRem(id);const {rows,tx
    <button type="button" class="btn" data-act="jobEdit" data-id="${esc(id)}">تعديل</button>
    <button type="button" class="btn" data-act="jobClose" data-id="${esc(id)}">${j.st==='closed'?'إعادة فتح':'إنهاء المشروع'}</button></div>
   <section class="sec"><h2>المواد: مصروف − مرتجع = صافي</h2>${rows.length?`<div class="scroll"><table><thead><tr><th>المادة</th><th class="n">مصروف</th><th class="n">مرتجع</th><th class="n">صافي</th><th class="n hm">السعر</th><th class="n">القيمة</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${fq(r.iq)}</td><td class="n">${r.rq?fq(r.rq):'—'}</td><td class="n"><b>${fq(r.nq)}</b> <small class="hm">${esc(r.u||'')}</small></td><td class="n hm">${fmt(r.p)}</td><td class="n">${fmt(r.nv)}</td></tr>`).join('')}</tbody><tfoot><tr><td>المجموع</td><td></td><td></td><td></td><td class="hm"></td><td class="n">${fmt(a.iss-a.ret)}</td></tr></tfoot></table></div>`:'<div class="empty">لم يُصرف شيء بعد</div>'}</section>
-  ${rows.length?`<p class="mute" style="font-size:14px">ربح المحل من هذا المشروع: <b class="num">${fmt(a.iss-a.ret-a.disc-rows.reduce((s,r)=>s+(r.i?r.nq*r.c:0),0))}</b></p>`:''}
+  ${rows.length&&!isEmp()?`<p class="mute" style="font-size:14px">ربح المحل من هذا المشروع: <b class="num">${fmt(a.iss-a.ret-a.disc-rows.reduce((s,r)=>s+(r.i?r.nq*r.c:0),0))}</b></p>`:''}
   <section class="sec"><h2>الحركات</h2>${txList(txs.slice().reverse(),'لا حركات بعد')}</section>`}
 
 V.items=()=>{const f=ui.f.items||(ui.f.items={q:'',cat:'',flt:'all',lim:150});ui.live=()=>{$('#il').innerHTML=itemRows()};
@@ -94,7 +93,7 @@ V.items=()=>{const f=ui.f.items||(ui.f.items={q:'',cat:'',flt:'all',lim:150});ui
   return `${banner()}<div class="head"><h1>المواد <small class="num">(${M.itemList.length})</small></h1><button type="button" class="btn pri" data-act="itemNew">+ مادة</button><button type="button" class="btn" data-act="itemsMenu">أدوات…</button></div>
   <div class="row" style="margin-bottom:8px"><input class="grow" data-in="iq" placeholder="ابحث بالاسم أو الكود" value="${esc(f.q)}" autocomplete="off"><div class="seg">${seg('iflt',[['all','الكل'],['low','ناقص'],['out','نفد']],f.flt)}</div></div>
   <div class="chips" style="margin-bottom:10px">${['',...cats()].map(c=>`<button type="button" class="chip${f.cat===c?' on':''}" data-act="icat" data-v="${esc(c)}">${c?esc(c):'كل التصنيفات'}</button>`).join('')}</div>
-  <p class="mute" style="margin:0 0 8px;font-size:14px">قيمة المخزون بسعر الكلفة: <b class="num">${fmt(val)}</b> ${esc(cur())}${rate()?` · الدولار = ${fmt(rate())}`:''}</p>
+  <p class="mute" style="margin:0 0 8px;font-size:14px" ${isEmp()?'hidden':''}>قيمة المخزون بسعر الكلفة: <b class="num">${fmt(val)}</b> ${esc(cur())}${rate()?` · الدولار = ${fmt(rate())}`:''}</p>
   <div id="il">${itemRows()}</div>`};
 function itemRows(){const f=ui.f.items,qs=norm(f.q).split(' ').filter(Boolean);
   if(!M.itemList.length)return `<div class="empty"><p style="margin-top:0">لا مواد بعد.</p><div class="row" style="justify-content:center"><button type="button" class="btn pri" data-act="starter">أضف قائمة مواد كهربائية جاهزة</button><button type="button" class="btn" data-act="scanItems">📷 من صورة فاتورة أو بالصوت</button><button type="button" class="btn" data-act="importItems">لصق من إكسل</button></div></div>`;

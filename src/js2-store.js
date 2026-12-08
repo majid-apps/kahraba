@@ -85,7 +85,7 @@ function doRebuild(){
   m.yr=yrFrom(docs);
   if(!String(m.set.name||'').trim()||m.set.name==='محل الكهرباء')m.set.name=DEF.name;
   if(!String(m.set.phone||'').trim())m.set.phone=DEF.phone;
-  M=m;calc();afterData();olKick();ptKick();
+  M=m;calc();afterData();olKick();ptKick();staffSync();
 }
 /* إقفال السنة (js7d-year.js): الرأس meta/yr {to: آخر يوم مُقفل، pto: الإقفال قبله، p: خانة الأرصدة yr/a أو yr/b، at، start: أول يوم في الدفتر،
    n: عدد المؤرشف، dc وdbk: الصندوق والمحفظة، bu، hist، prev}. الخانة فيها أثر الحركات المؤرشفة على كل رصيد، سجلاً لكل مادة وحساب ومشروع،

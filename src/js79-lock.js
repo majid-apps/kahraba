@@ -8,21 +8,21 @@ const pinDig=v=>toLat(v).replace(/\D/g,'');
 async function pinHash(pin,salt){const k=await crypto.subtle.importKey('raw',TE.encode(String(pin)),'PBKDF2',false,['deriveBits']);
   return b64u(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:ub64u(salt),iterations:120000,hash:'SHA-256'},k,256)))}
 const pinSalt=()=>b64u(crypto.getRandomValues(new Uint8Array(16)));
-function lockNow(){if(LK.on||!pinCfg()||LS.get(ROLEK,null)!=='shop')return false;LK.on=true;
+function lockNow(){if(LK.on||!lkNeeded()||LS.get(ROLEK,null)!=='shop')return false;LK.on=true;
   const w=document.createElement('div');w.id='lock';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','البرنامج مقفل');
   w.innerHTML=`<div class="lock-box"><div class="lock-ic" aria-hidden="true">🔒</div><h1>${esc(M.set.name||DEF.name)}</h1><p class="mute" id="lk-m">أدخل رمز القفل</p>
-   <form id="lk-f"><input id="lk-p" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="الرمز"><button class="btn pri" style="width:100%">فتح</button></form>
+   <form id="lk-f">${stfIds().length?`<select id="lk-u" aria-label="المستخدم" style="width:100%;margin-bottom:8px"><option value="">المالك</option>${stfIds().filter(k=>!stfAll()[k].off).map(k=>`<option value="${esc(k)}">${esc(stfName(k))}</option>`).join('')}</select>`:''}<input id="lk-p" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="الرمز"><button class="btn pri" style="width:100%">فتح</button></form>
    <p class="neg" id="lk-e" aria-live="polite"></p><button type="button" class="lnk" id="lk-r">نسيت الرمز؟</button></div>`;
   document.body.appendChild(w);const ae=document.activeElement;if(ae&&ae.blur)ae.blur();
   const p=$('#lk-p',w),e=$('#lk-e',w);let rec=false;setTimeout(()=>p.focus(),60);
-  $('#lk-f',w).onsubmit=async ev=>{ev.preventDefault();const v=pinDig(p.value);if(!v)return;const c=pinCfg();if(!c)return unlock();
+  $('#lk-f',w).onsubmit=async ev=>{ev.preventDefault();const v=pinDig(p.value);if(!v)return;const u=$('#lk-u',w),who=u?u.value:'';if(!lkNeeded())return unlock();
     if(Date.now()<LK.wait)return e.textContent=`محاولات كثيرة؛ انتظر ${Math.ceil((LK.wait-Date.now())/1000)} ثانية`;
-    const ok=rec?!!(c.r&&await pinHash(v,c.r.s)===c.r.h):await pinHash(v,c.s)===c.h;
-    if(ok){if(rec){LS.del(PINK);toast('فُتح البرنامج وأُلغي القفل؛ ضع رمزاً جديداً من الإعدادات')}return unlock()}
+    const ok=await lkVerify(who,v,rec);
+    if(ok){if(rec){LS.del(PINK);const st=M.set.staff;if(st&&st.o)put('meta','staff',{...st,o:null});toast('فُتح البرنامج وأُلغي القفل؛ ضع رمزاً جديداً من الإعدادات')}lkLogin(who);return unlock()}
     p.value='';e.textContent=rec?'رمز الاسترجاع غير صحيح':'الرمز غير صحيح';if(++LK.bad>=5){LK.bad=0;LK.wait=Date.now()+30000;e.textContent='محاولات كثيرة؛ انتظر 30 ثانية'}};
   $('#lk-r',w).onclick=()=>{rec=!rec;$('#lk-m',w).textContent=rec?'أدخل رمز الاسترجاع (8 أرقام) الذي حفظته عند وضع القفل':'أدخل رمز القفل';$('#lk-r',w).textContent=rec?'رجوع إلى رمز القفل':'نسيت الرمز؟';p.maxLength=rec?8:12;p.value='';e.textContent='';p.focus()};
   return true}
-function unlock(){LK.on=false;LK.bad=0;const w=$('#lock');if(w)w.remove();if(ui.view==='settings')pinPanel()}
+function unlock(){LK.on=false;LK.bad=0;const w=$('#lock');if(w)w.remove();render()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){LK.hid=Date.now();return}
   const c=pinCfg();if(c&&LK.hid&&Date.now()-LK.hid>=num(c.t)*60000)lockNow();LK.hid=0});
 const rcCode=()=>{const a=crypto.getRandomValues(new Uint32Array(2));return String(a[0]%1e4).padStart(4,'0')+String(a[1]%1e4).padStart(4,'0')};
@@ -41,13 +41,13 @@ function pinSet(){const c=pinCfg();
     const p1=pinDig(E.p1.value);if(p1.length<4||p1.length>12)return toast('الرمز من 4 إلى 12 رقماً','bad');if(p1!==pinDig(E.p2.value))return toast('الرمزان غير متطابقين','bad');
     const s=pinSalt(),cfg={s,h:await pinHash(p1,s),t:c?num(c.t):5,r:c&&c.r};let rc='';
     if(!cfg.r){rc=rcCode();const rs=pinSalt();cfg.r={s:rs,h:await pinHash(rc,rs)}}
-    LS.set(PINK,cfg);done(m);pinPanel();if(rc)pinRecShow(rc);else toast('تم تغيير الرمز')}}
+    LS.set(PINK,cfg);staffOwner(cfg);done(m);pinPanel();if(rc)pinRecShow(rc);else toast('تم تغيير الرمز')}}
 function pinRecShow(rc){const t=`رمز استرجاع قفل برنامج ${M.set.name||DEF.name}: ${rc}`;
   const m=modal('احفظ رمز الاسترجاع',`<p style="margin-top:0">القفل يعمل الآن. إن نسيت رمز القفل تفتح البرنامج بهذا الرمز، فاحفظه في مكان آمن (رسالة لنفسك مثلاً):</p>
    <p class="num" id="lk-rc" style="font-size:30px;text-align:center;letter-spacing:4px;margin:10px 0" dir="ltr">${rc.slice(0,4)} ${rc.slice(4)}</p>
    <div class="row"><a class="btn pri" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">إرسال لنفسي على واتساب</a><button type="button" class="btn" data-c>نسخ</button></div>`);
   m.querySelector('[data-c]').onclick=()=>copy(rc)}
-function pinOff(){const c=pinCfg();if(!c)return;
+function pinOff(){const c=pinCfg();if(!c)return;if(stfOn())return toast('احذف الموظفين أولاً: رمزك يحمي صلاحياتهم','bad');
   const m=modal('إلغاء القفل',`<form><div class="fld"><label>الرمز الحالي</label><input name="old" type="password" inputmode="numeric" autocomplete="off"></div><div class="row end"><button class="btn pri">إلغاء القفل</button></div></form>`);
   $('form',m).onsubmit=async e=>{e.preventDefault();if(await pinHash(pinDig(e.target.elements.old.value),c.s)!==c.h)return toast('الرمز غير صحيح','bad');
     LS.del(PINK);done(m);pinPanel();toast('أُلغي القفل')}}
@@ -62,7 +62,8 @@ const NEWS=[
   [5,'إرسال الفاتورة وكشف الحساب صورةً على واتساب (زر «إرسال كصورة»)، والطباعة على طابعة إيصالات بلوتوث (زر «طباعة بلوتوث»، وعرض الورق من الإعدادات).'],
   [6,'تقارير أعمق (التقارير): المواد الأربح وما بيع بأقل من كلفته والراكدة، والزبائن والورشات بمشترياتهم ومدة سدادهم، واقتراح الطلبية لكل مورد حسب سرعة البيع، ومقارنة الملخص بالفترة السابقة.'],
   [7,'إقفال السنة (الإعدادات ← إقفال السنة والأرشيف): تُحفظ أرصدة آخر السنة وتنتقل حركاتها إلى أرشيف يُفتح للقراءة متى شئت، فيبقى البرنامج سريعاً بعد سنوات من العمل.'],
-  [8,'رابط حساب لكل ورشة أو زبون (صفحة الحساب ← «🔗 رابط حسابه»): يرى فيه رصيده ومشاريعه وكشف حسابه، ويختار المواد فيصل طلبه إليك مباشرة (تنبيه «طلب مواد جديد» في الرئيسية)، ويصله تسعيرك فيه.']];
+  [8,'رابط حساب لكل ورشة أو زبون (صفحة الحساب ← «🔗 رابط حسابه»): يرى فيه رصيده ومشاريعه وكشف حسابه، ويختار المواد فيصل طلبه إليك مباشرة (تنبيه «طلب مواد جديد» في الرئيسية)، ويصله تسعيرك فيه.'],
+  [9,'الموظفون (الإعدادات ← الموظفون): لكل موظف اسم ورمز، يبيع ويقبض ويصرف للورشات فقط: لا يرى الأرباح ولا الصندوق ولا التقارير، ولا يلغي ولا يعدّل، وتعرف من سجّل كل حركة.']];
 const newsTop=NEWS.reduce((m,x)=>Math.max(m,x[0]),0);
 /* الجديد الذي لم يره صاحب المحل؛ وجوال جديد (بلا بيانات عند أول عرض للرئيسية) لا جديد عليه */
 function newsNew(){if(LS.get(ROLEK,null)!=='shop')return [];const seen=LS.get(NEWSK,null);
