@@ -18,7 +18,7 @@ const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));
 const U='http://localhost:8766/kahraba/';
 const build=async()=>{await p.waitForFunction(()=>window.__B!==undefined||document.querySelector('#main'));await p.evaluate(()=>{location.hash='#settings'});await p.waitForTimeout(400);
-  return p.evaluate(()=>{const m=document.querySelector('#main').textContent.match(/الإصدار (\S+(?: \S+)?)/);return m?m[1]:null})};
+  return p.evaluate(()=>{const m=document.querySelector('#main').textContent.match(/الإصدار (\S+(?: [^\s·]+)?)/);return m?m[1]:null})};
 const open=async u=>{await p.goto(u);await p.waitForSelector('#main');await p.waitForTimeout(300)};
 setBuild('A-1');await open(U);
 await p.waitForFunction(()=>navigator.serviceWorker&&navigator.serviceWorker.controller,null,{timeout:15000});

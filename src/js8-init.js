@@ -1,7 +1,8 @@
 /* ---------- الأحداث ---------- */
 const ACT={...REQ_ACT,
   new:a=>openEd(a.dataset.k,{lv:a.dataset.lv,pid:a.dataset.pid,jid:a.dataset.job}),
-  vch:a=>voucher(a.dataset.k,{pid:a.dataset.pid,jid:a.dataset.job,pm:a.dataset.pm,dir:a.dataset.dir}),
+  vch:a=>voucher(a.dataset.k,{pid:a.dataset.pid,jid:a.dataset.job,pm:a.dataset.pm,dir:a.dataset.dir,mv:a.dataset.mv}),
+  bankSet:()=>bankSet(),
   tx:a=>showTx(a.dataset.id),
   job:a=>{ui.job=a.dataset.id;go('jobs',true)},
   jobBack:()=>{ui.job=null;render()},
@@ -115,13 +116,13 @@ document.addEventListener('keydown',e=>{
 const VIEWS=['order','reply','home','sell','jobs','items','people','buy','docs','cash','orders','reports','settings','more'];
 const NARROW=['home','sell','jobs','items'];
 function go(v,keep){ui.keep=!!keep;if(location.hash.slice(1)===v)route();else location.hash=v}
-function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}
+function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}if(h.startsWith('order=')){openShopLink(h.slice(6));return}
   if(h.startsWith('sync=')){SY.join=h.slice(5);history.replaceState(null,'',location.pathname+location.search+'#home');h='home';if(S.mode!=='loading')syJoin()}if(h.startsWith('ai=')){if(LS.get(ROLEK,null)!=='shop')setRole('shop');try{ui.aiIn=decodeURIComponent(h.slice(3)).trim()}catch(e){ui.aiIn=''}history.replaceState(null,'',location.pathname+location.search+'#ai');h='ai'}ui.goAi=h==='ai';if(ui.goAi)h='settings';if(!VIEWS.includes(h))h='home';
   if(!ui.keep&&h!==ui.view){ui.job=null;ui.party=null}ui.keep=false;
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
-  $('#shop').textContent=M.set.name||DEF.name;document.title=M.set.name||DEF.name;
+  $('#shop').textContent=M.set.name||DEF.name;document.title=M.set.name||DEF.name;const lh=$('#lock h1');if(lh)lh.textContent=M.set.name||DEF.name;
   for(const a of $$('#nav a'))a.classList.toggle('on',a.dataset.v===ui.view||(a.dataset.v==='more'&&!NARROW.includes(ui.view)));
   if(S.mode==='loading'||(S.mode==='cloud'&&S.loaded.size<COLS.length&&!S.slow)){m.innerHTML='<p class="mute" style="padding:40px 0;text-align:center">جارٍ تحميل بيانات المحل…</p>';return}
   let role=curRole();
@@ -139,7 +140,7 @@ function afterData(){syncBadge();
   const ae=document.activeElement;
   if(ui.live&&ae&&ae.matches&&ae.matches('#main input,#main select,#main textarea'))ui.live();else render()}
 
-async function init(){
+async function init(){lockNow();
   S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);
   const d=LS.get(DRAFTK,null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d;
   calc();addEventListener('hashchange',route);route();

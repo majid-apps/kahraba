@@ -1,6 +1,6 @@
 /* ---------- الإعدادات والنسخ الاحتياطي وأدوات المواد ---------- */
 V.settings=()=>{const s=M.set,v=x=>esc(x??'');
-  ui.after=async()=>{syPanel();aiPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
+  ui.after=async()=>{syPanel();aiPanel();pinPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
     try{const st=await d.install.state();if(st==='available'){box.hidden=false;box.innerHTML='<h2>برنامج على الكمبيوتر</h2><p class="mute">ثبّته كبرنامج مستقل بنافذته وأيقونته على كمبيوتر المحل.</p><button type="button" class="btn pri" data-act="deskInstall">تثبيت على الكمبيوتر</button>'}}catch(e){}};
   return `${banner()}<div class="head"><h1>الإعدادات</h1></div>
   <section class="card" style="margin-bottom:16px"><h2>حفظ البيانات</h2><p style="margin-bottom:0">${S.mode==='cloud'?'البيانات محفوظة في السحابة على حسابك في Claude، وتظهر على كل أجهزتك.':SY.on?'البيانات على هذا الجوال، ومتزامنة مع أجهزة المحل الأخرى عبر السيرفر (مشفّرة).':'البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية بانتظام.'}${S.out.length?` · ${S.out.length} عملية بانتظار الإرسال.`:''}</p>
@@ -13,7 +13,8 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
    <div class="g2"><div class="fld"><label>الهاتف</label><input name="phone" inputmode="tel" value="${v(s.phone)}"></div><div class="fld"><label>العنوان</label><input name="addr" value="${v(s.addr)}"></div></div>
    <div class="fld"><label>عبارة أسفل الفاتورة</label><input name="foot" value="${v(s.foot)}"></div>
    <div class="g2"><div class="fld"><label>مقاس الطباعة</label><select name="paper"><option value="80" ${s.paper!=='A4'?'selected':''}>إيصال 80 مم</option><option value="A4" ${s.paper==='A4'?'selected':''}>ورقة A4</option></select></div>
-   <div class="fld"><label>رصيد الصندوق الافتتاحي</label><input name="cash0" inputmode="decimal" value="${num(s.cash0)?plain(s.cash0):''}" placeholder="0"></div></div></section>
+   <div class="fld"><label>رصيد الصندوق الافتتاحي</label><input name="cash0" inputmode="decimal" value="${num(s.cash0)?plain(s.cash0):''}" placeholder="0"></div></div>
+   <div class="g2"><div class="fld"><label>رصيد المحفظة الافتتاحي (تحويل / محفظة)</label><input name="bank0" inputmode="decimal" value="${num(s.bank0)?plain(s.bank0):''}" placeholder="0"></div></div></section>
   <section class="card"><h2>العملة والأسعار</h2>
    <div class="g2"><div class="fld"><label>رمز العملة</label><input name="cur" value="${v(s.cur)}"></div><div class="fld"><label>سعر الدولار (للمواد المسعّرة بالدولار)</label><input name="rate" inputmode="decimal" value="${num(s.rate)?plain(s.rate):''}" placeholder="مثال: 11000"></div></div>
    <div class="fld"><label>تقريب الأسعار لأقرب (0 = بلا تقريب)</label><input name="round" inputmode="decimal" value="${plain(num(s.round))}"></div>
@@ -26,11 +27,12 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   </div><div class="row end" style="margin-top:12px"><button class="btn pri">حفظ الإعدادات</button></div></form>
   <section class="card sec"><h2>النسخ الاحتياطي والنقل</h2><p class="mute" style="margin-top:0">أرسل نسخة من كل البيانات (المواد والحسابات والمشاريع والفواتير) إلى نفسك على واتساب أو إلى Google Drive، فتبقى لو ضاع الجوال. الاستيراد يدمج النسخة مع الموجود ولا يحذف شيئاً.</p>
    <div class="row"><button type="button" class="btn pri" data-act="backupShare">إرسال نسخة احتياطية (واتساب / Drive)</button><button type="button" class="btn" data-act="backup">تنزيل نسخة احتياطية</button><button type="button" class="btn" data-act="backupCopy">نسخ البيانات</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">استيراد نسخة<input type="file" id="restore" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="btn" data-act="exportItems">تصدير المواد (CSV)</button></div></section>
+  <section class="card sec" id="lk" hidden></section>
   <section class="card sec" id="ai" hidden></section>
   <section class="card sec" id="desk" hidden></section>
-  <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة<br>الإصدار ${esc(BUILD)}</p>`};
+  <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة<br>الإصدار ${esc(BUILD)} · <button type="button" class="lnk" data-act="newsAll" style="font-size:13px;padding:0">ما الجديد</button></p>`};
 function saveSettings(form){const E=form.elements,ops=[],s=M.set;
-  const val={name:E.name.value.trim()||DEF.name,phone:E.phone.value.trim(),addr:E.addr.value.trim(),foot:E.foot.value.trim(),tag:E.tag.value.trim(),paper:E.paper.value,cash0:num(E.cash0.value),
+  const val={name:E.name.value.trim()||DEF.name,phone:E.phone.value.trim(),addr:E.addr.value.trim(),foot:E.foot.value.trim(),tag:E.tag.value.trim(),paper:E.paper.value,cash0:num(E.cash0.value),bank0:num(E.bank0.value),
     cur:E.cur.value.trim()||DEF.cur,rate:num(E.rate.value),round:num(E.round.value),mr:num(E.mr.value),mw:num(E.mw.value),mj:num(E.mj.value),upcost:E.upcost.checked,
     cats:arrOf(E.cats.value),units:arrOf(E.units.value),expc:arrOf(E.expc.value)};
   for(const k in val)if(JSON.stringify(val[k])!==JSON.stringify(s[k]))ops.push(['meta',k,val[k]]);
@@ -42,7 +44,8 @@ async function restore(file){let d;try{d=JSON.parse(await file.text())}catch(e){
   if(!(await ask(`استيراد ${it.length} مادة، ${pa.length} حساب، ${jo.length} مشروع، ${tx.length} حركة؟ يُدمج مع الموجود.`,'استيراد')))return;
   const ops=[];for(const x of it)ops.push(['cat',x.id,x]);for(const x of pa)ops.push(['ppl',x.id,x]);for(const x of jo)ops.push(['jobs',x.id,x]);
   for(const t of tx){if(!t.doc)t.doc=t.d.slice(0,10);ops.push(['days',t.id,t,t.doc])}
-  if(d.set&&typeof d.set==='object')for(const k in d.set)if(k in DEF)ops.push(['meta',k,d.set[k]]);
+  if(d.set&&typeof d.set==='object'){for(const k in d.set)if(k in DEF)ops.push(['meta',k,d.set[k]]);
+    const o=d.set.olk;if(!M.set.olk&&o&&typeof o==='object'&&o.sk&&typeof o.pk==='string')ops.push(['meta','olk',o])}   // روابط قائمة المواد المرسلة تبقى تعمل بعد الاستيراد
   putMany(ops,true);toast('تم الاستيراد')}
 function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function itemsCsv(){const h=['الاسم','التصنيف','الوحدة','الكلفة','سعر المفرق','سعر الجملة','سعر الورشات','المخزون','الحد الأدنى','الكود','بالدولار'];

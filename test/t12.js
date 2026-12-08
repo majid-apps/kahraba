@@ -69,11 +69,11 @@ chk('tx count',st.n,14);
 chk('stock A',st.A,45);chk('stock B (m)',st.B,360);chk('stock C',st.C,27);
 chk('balance customer',st.bal.C1,18510.49);chk('balance workshop',st.bal.W1,11600);chk('balance supplier',st.bal.S1,-1000);
 chk('cash box',st.cash,243000);chk('job remaining',st.rem,11600);
-chk('report revenue',st.ag.rev,200110.49);chk('report COGS',st.ag.cogs,145000);chk('report gross profit',st.ag.gp,55110.49);chk('report expenses',st.ag.exp,5000);chk('report net',st.ag.net,50110.49);
+chk('report revenue',st.ag.rev,200110.49);chk('report COGS',st.ag.cogs,145000);chk('report gross profit',st.ag.gp,55110.49);chk('report expenses',st.ag.exp,5000);chk('report stocktake (1 bulb short at cost 2,000)',st.ag.adj,-2000);chk('report net',st.ag.net,48110.49);
 await p.evaluate(()=>__T.go('cash'));await W(150);chk('cash screen shows 243,000',(await p.textContent('main')).includes('243,000'),true);
 await p.evaluate(()=>__T.go('people'));await W(150);chk('accounts screen shows 18,510.49',(await p.textContent('main')).includes('18,510.49'),true);
 await p.evaluate(()=>{__T.ui.job='J1';__T.go('jobs',true)});await W(150);chk('job screen shows 11,600',(await p.textContent('main')).includes('11,600'),true);
-await p.evaluate(()=>__T.go('reports'));await W(150);chk('reports screen shows 50,110.49',(await p.textContent('main')).includes('50,110.49'),true);
+await p.evaluate(()=>__T.go('reports'));await W(150);chk('reports screen shows 48,110.49',(await p.textContent('main')).includes('48,110.49'),true);
 
 // ---- حالات حدّية ----
 // E1 إلغاء الصرف بعد إرجاع الزوائد

@@ -25,7 +25,7 @@ function txInner(t){const K=KINDS[t.k],p=M.parties[t.pid],j=M.jobs[t.jid];
     h+=`<tr class="big"><td>الصافي</td><td class="n">${fmt(t.tot)} ${esc(cur())}</td></tr>`;
     if(K.pay){h+=`<tr><td>${t.k==='sret'||t.k==='wret'?'المدفوع لكم':'المدفوع'}</td><td class="n">${fmt(t.paid)}</td></tr>`;const rem=r2(num(t.tot)-num(t.paid));if(rem>0.009)h+=`<tr><td>${t.k==='sale'||t.k==='issue'?'الباقي على الحساب':'يُخصم من الحساب'}</td><td class="n">${fmt(rem)}</td></tr>`}
     h+='</table>'}
-  else{const v={rcpt:t.pm==='disc'?'خصم مسموح به لـ':'وصلنا من',pay:t.pm==='disc'?'خصم مكتسب من':'دفعنا إلى',exp:'مصروف',cash:t.dir==='out'?'سحب من الصندوق':'إيداع في الصندوق'}[t.k];
+  else{const v={rcpt:t.pm==='disc'?'خصم مسموح به لـ':'وصلنا من',pay:t.pm==='disc'?'خصم مكتسب من':'دفعنا إلى',exp:'مصروف',cash:MV[mvOf(t)][0]}[t.k];
     h+=`<p>${v}${p?' السيد: <b>'+esc(p.n)+'</b>':''}${t.k==='exp'?': '+esc(t.ec||''):''}</p><table class="t"><tr class="big"><td>المبلغ</td><td class="n">${fmt(t.amt)} ${esc(cur())}</td></tr>${t.pm&&t.pm!=='cash'&&t.pm!=='disc'?`<tr><td>الطريقة</td><td class="n">${PM[t.pm]}</td></tr>`:''}</table>`}
   if(t.note)h+=`<div class="m">ملاحظة: ${esc(t.note)}</div>`;
   if(p&&p.ty!=='s'&&!t.void)h+=`<div class="m">رصيد الحساب الآن: ${balTxt(M.bal[p.id]||0)}</div>`;
@@ -70,21 +70,29 @@ function stmtShare(id){const p=M.parties[id],rows=stmt(id),b=M.bal[id]||0;
 function dayShare(d){const a=agg(d,d);const txs=M.list.filter(t=>t.d.slice(0,10)===d);let inn=0,out=0;for(const t of txs){const c=cashOf(t);if(c>0)inn+=c;else out-=c}
   const end=num(M.set.cash0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0);
   const o=[`*${M.set.name||DEF.name}*`,`تقرير إقفال ${DAYS[pdate(d).getDay()]} ${fdate(d)}`,'—————',`المبيعات: ${fmt(a.rev)} (${a.cnt} فاتورة)`,`المرتجعات: ${fmt(a.ret)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,'—— الصندوق ——',`رصيد البداية: ${fmt(end-inn+out)}`,`داخل: ${fmt(inn)}`,`خارج: ${fmt(out)}`,`*رصيد النهاية: ${fmt(end)} ${cur()}*`];
+  if(M.bankUsed){let bi=0,bo=0;for(const t of txs){const c=bankOf(t);if(c>0)bi+=c;else bo-=c}const be=num(M.set.bank0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+bankOf(t),0);
+    o.push('—— المحفظة ——',`داخل: ${fmt(bi)}`,`خارج: ${fmt(bo)}`,`*رصيد المحفظة: ${fmt(be)} ${cur()}*`)}
   share('تقرير إقفال اليوم',`إقفال-${d}`,o.join('\n'),`${shopHead()}<pre style="font:inherit;white-space:pre-wrap">${esc(o.slice(1).join('\n').replace(/\*/g,''))}</pre>`)}
 function repShare(){const f=ui.f.rep||{p:'month'};const [from,to]=range(f),a=agg(from,to);
-  const o=[`*${M.set.name||DEF.name}*`,`ملخص من ${fdate(from)} إلى ${fdate(to)}`,'—————',`صافي المبيعات: ${fmt(a.rev)}`,`  مفرق ${fmt(a.ch.r||0)} · جملة ${fmt(a.ch.w||0)} · ورشات ${fmt(a.ch.j||0)}`,`كلفة البضاعة: ${fmt(a.cogs)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,`*صافي الربح: ${fmt(a.net)} ${cur()}*`];
+  const o=[`*${M.set.name||DEF.name}*`,`ملخص من ${fdate(from)} إلى ${fdate(to)}`,'—————',`صافي المبيعات: ${fmt(a.rev)}`,`  مفرق ${fmt(a.ch.r||0)} · جملة ${fmt(a.ch.w||0)} · ورشات ${fmt(a.ch.j||0)}`,`كلفة البضاعة: ${fmt(a.cogs)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,a.adj?`فروق الجرد: ${a.adj>0?'+':''}${fmt(a.adj)} (${a.adj<0?'عجز':'زيادة'})`:'',`*صافي الربح: ${fmt(a.net)} ${cur()}*`].filter(Boolean);
   share('ملخص التقرير',`تقرير-${from}-${to}`,o.join('\n'),`${shopHead()}<pre style="font:inherit;white-space:pre-wrap">${esc(o.slice(1).join('\n').replace(/\*/g,''))}</pre>`)}
 
 /* سندات: قبض، دفع، مصروف، صندوق */
+/* ضبط رصيد المحفظة على المبلغ الحقيقي: تُسجَّل حركة بالفرق */
+function bankSet(){const m=modal('ضبط رصيد المحفظة',`<p style="margin-top:0">اكتب المبلغ الموجود فعلاً في المحفظة أو الحساب الآن، فتُسجَّل حركة بالفرق (الرصيد في البرنامج ${fmt(M.bank)}).</p><form><div class="fld"><label>الرصيد الحقيقي الآن (${esc(cur())})</label><input name="amt" inputmode="decimal" style="font-size:22px" value="${esc(plain(M.bank))}" autocomplete="off"></div><div class="row end"><button class="btn pri">حفظ</button></div></form>`);
+  $('form',m).onsubmit=e=>{e.preventDefault();const real=r2(num(e.target.elements.amt.value)),diff=r2(real-M.bank);done(m);if(!diff)return toast('الرصيد مطابق');
+    const t={id:uid(),k:'cash',no:(M.max.cash||0)+1,d:tstr(),doc:pickDoc(),pid:null,jid:null,amt:Math.abs(diff),pm:'cash',ec:null,dir:diff>0?'in':'out',acc:'bank',tr:null,note:'ضبط رصيد المحفظة',void:false,at:Date.now(),ed:null};
+    put('days',t.id,t,t.doc);toast(`سُجّل الفرق ${diff>0?'+':''}${fmt(diff)}؛ رصيد المحفظة الآن ${fmt(real)}`)}}
 function voucher(k,o={},editId){const old=editId&&M.tx[editId];const K=KINDS[k];
-  const v=old?{...old}:{k,pid:o.pid||null,jid:o.jid||null,amt:0,pm:o.pm||'cash',ec:'',dir:o.dir||'in',note:'',d:tstr()};
+  const v=old?{...old}:{k,pid:o.pid||null,jid:o.jid||null,amt:0,pm:o.pm||'cash',ec:'',dir:o.dir||'in',note:'',d:tstr()};const mv0=old?mvOf(old):MV[o.mv]?o.mv:v.dir==='out'?'out':'in';
   if(v.jid&&M.jobs[v.jid])v.pid=M.jobs[v.jid].pid;
-  const title=old?`تعديل ${K.t} #${old.no}`:k==='cash'?'إيداع / سحب من الصندوق':k==='rcpt'&&v.pm==='disc'?'خصم مسموح به':K.t;
+  const title=old?`تعديل ${K.t} #${old.no}`:k==='cash'?'حركة الصندوق أو المحفظة':k==='rcpt'&&v.pm==='disc'?'خصم مسموح به':K.t;
   const pmOpts=['cash','bank','disc'].map(x=>`<option value="${x}" ${v.pm===x?'selected':''}>${x==='disc'?(k==='rcpt'?'خصم مسموح به (لا يدخل الصندوق)':'خصم مكتسب (لا يخرج من الصندوق)'):PM[x]}</option>`).join('');
   const m=modal(title,`<form>
   ${k==='rcpt'||k==='pay'?`<div class="fld"><label>الحساب *</label><button type="button" class="pickbtn" id="vp" style="width:100%"><small>${k==='rcpt'?'استلمنا من':'دفعنا إلى'}</small><b></b></button></div><div class="fld" id="vjw"><label>المشروع (اختياري)</label><select name="jid" id="vj"></select></div>`:''}
   ${k==='exp'?`<div class="fld"><label>نوع المصروف</label><select name="ec">${expc().map(x=>`<option ${x===v.ec?'selected':''}>${esc(x)}</option>`).join('')}</select></div>`:''}
-  ${k==='cash'?`<div class="fld"><label>نوع الحركة</label><select name="dir"><option value="in" ${v.dir!=='out'?'selected':''}>إيداع في الصندوق</option><option value="out" ${v.dir==='out'?'selected':''}>سحب من الصندوق (مسحوبات، إيداع بنك...)</option></select></div>`:''}
+  ${k==='cash'?`<div class="fld"><label>نوع الحركة</label><select name="mv">${Object.entries(MV).map(([x,m])=>`<option value="${x}" ${x===mv0?'selected':''}>${m[0]}</option>`).join('')}</select></div>`:''}
+  ${k==='exp'?`<div class="fld"><label>الدفع من</label><select name="pm"><option value="cash" ${v.pm!=='bank'?'selected':''}>الصندوق (نقداً)</option><option value="bank" ${v.pm==='bank'?'selected':''}>المحفظة (تحويل / محفظة)</option></select></div>`:''}
   <div class="fld"><label>المبلغ (${esc(cur())}) *</label><input name="amt" inputmode="decimal" value="${num(v.amt)?plain(v.amt):''}" style="font-size:22px" autocomplete="off"></div>
   ${k==='rcpt'||k==='pay'?`<div class="fld"><label>الطريقة</label><select name="pm">${pmOpts}</select></div>`:''}
   <div class="g2"><div class="fld"><label>التاريخ</label><input type="datetime-local" name="d" value="${esc(String(v.d).replace(' ','T'))}"></div><div class="fld"><label>ملاحظة</label><input name="note" value="${esc(v.note||'')}" autocomplete="off"></div></div>
@@ -99,6 +107,6 @@ function voucher(k,o={},editId){const old=editId&&M.tx[editId];const K=KINDS[k];
   F.onsubmit=e=>{e.preventDefault();const amt=r2(num(E.amt.value));if(amt<=0)return toast('اكتب المبلغ','bad');
     if((k==='rcpt'||k==='pay')&&!v.pid)return toast('اختر الحساب','bad');
     const t={id:old?old.id:uid(),k,no:old?old.no:(M.max[k]||0)+1,d:(E.d.value||tstr()).replace('T',' ').slice(0,16),doc:old?old.doc:pickDoc(),
-      pid:v.pid||null,jid:(E.jid&&E.jid.value)||null,amt,pm:E.pm?E.pm.value:'cash',ec:E.ec?E.ec.value:null,dir:E.dir?E.dir.value:null,note:E.note.value.trim(),void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
+      pid:v.pid||null,jid:(E.jid&&E.jid.value)||null,amt,pm:E.pm?E.pm.value:'cash',ec:E.ec?E.ec.value:null,dir:E.mv?MV[E.mv.value][2]:null,acc:E.mv&&MV[E.mv.value][1]==='bank'?'bank':null,tr:E.mv&&MV[E.mv.value][3]?1:null,note:E.note.value.trim(),void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
     put('days',t.id,t,t.doc);done(m);toast('تم الحفظ');showTx(t.id)};
 }

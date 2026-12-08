@@ -1,8 +1,8 @@
 /* ---------- الشاشات ---------- */
 const V={};
 function txRow(t,mode){const K=KINDS[t.k]||{t:t.k};const rest=num(t.tot)-num(t.paid);
-  const sub=[fdate(t.d)+' '+ftime(t.d),pname(t.pid),jname(t.jid),t.k==='exp'?t.ec:'',t.k==='cash'?(t.dir==='out'?'سحب':'إيداع'):'',t.pm==='disc'?'خصم':t.pm==='bank'?'تحويل':'',t.void?'ملغاة':'',t.note].filter(Boolean).join(' · ');
-  let v;if(mode==='cash'){const c=cashOf(t);v=`<b class="num ${c<0?'neg':'pos'}">${c>0?'+':''}${fmt(c)}</b>`}
+  const sub=[fdate(t.d)+' '+ftime(t.d),pname(t.pid),jname(t.jid),t.k==='exp'?t.ec:'',t.k==='cash'?MV[mvOf(t)][0]:'',t.pm==='disc'?'خصم':t.pm==='bank'?'تحويل':'',t.void?'ملغاة':'',t.note].filter(Boolean).join(' · ');
+  let v;if(mode==='cash'||mode==='bank'){const c=mode==='bank'?bankOf(t):cashOf(t);v=`<b class="num ${c<0?'neg':'pos'}">${c>0?'+':''}${fmt(c)}</b>`}
   else v=`<b class="num">${fmt(txAmount(t))}</b>${K.pay&&rest>0.009&&!t.void?`<small class="owe">${['sale','issue','buy'].includes(t.k)?'آجل':'على الحساب'} ${fmt(rest)}</small>`:''}`;
   return `<button type="button" class="li${t.void?' void':''}" data-act="tx" data-id="${esc(t.id)}"><span class="t"><b>${esc(K.t)} <span class="num">#${t.no||''}</span></b><small>${esc(sub)}</small></span><span class="v">${v}</span></button>`}
 const txList=(a,empty='لا توجد حركات بعد',mode)=>a.length?`<div class="list">${a.map(t=>txRow(t,mode)).join('')}</div>`:`<div class="empty">${esc(empty)}</div>`;
@@ -11,7 +11,7 @@ function barsHtml(from,to,days){const n=Math.round((pdate(to)-pdate(from))/864e5
   const td=dstr();return `<div class="bars" role="img" aria-label="المبيعات اليومية">${ds.map(([d,v])=>`<div class="${d===td?'td':''}" title="${fdate(d)}: ${fmt(v)}"><i>${v&&n<=16?short(v):''}</i><span style="height:${mx?Math.max(1,v/mx*100):0}%"></span><em>${n<=16||+d.slice(8)%5===1?+d.slice(8):''}</em></div>`).join('')}</div>`}
 const hbars=(rows,fmtv=fmt)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(([l,v])=>`<div class="hbar"><span>${esc(l)}</span><span class="b"><i style="width:${Math.max(0,v)/mx*100}%"></i></span><b class="num">${fmtv(v)}</b></div>`).join('')};
 const navIcon=v=>{const s=$(`#nav a[data-v="${v}"] svg`);return s?s.outerHTML:''};
-function banner(){let h='';
+function banner(){let h=ui.view==='home'?newsBox():'';
   if(S.mode==='local'&&!SY.on)h+=SY.ok?`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. <a href="#settings">شغّل المزامنة</a> لتُحفظ على السيرفر مشفّرة وتعمل من أكثر من جوال.</div>`:`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
   if(SY.on&&SY.err&&SY.err!=='net'&&SY.err!=='rate')h+=`<div class="banner bad">المزامنة متوقفة: ${esc(syErrTxt(SY.err))}.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
@@ -157,14 +157,17 @@ V.buy=()=>`${banner()}<div class="head"><h1>المشتريات</h1></div>
 
 V.cash=()=>{const f=ui.f.cash||(ui.f.cash={d:dstr()});const d=f.d;
   const txs=M.list.filter(t=>t.d.slice(0,10)===d&&cashOf(t)!==0);let inn=0,out=0;const by={};
-  for(const t of txs){const c=cashOf(t);if(c>0)inn+=c;else out-=c;const k=t.k==='exp'?'مصروف: '+(t.ec||'أخرى'):KINDS[t.k].t;by[k]=(by[k]||0)+c}
+  for(const t of txs){const c=cashOf(t);if(c>0)inn+=c;else out-=c;const k=t.k==='exp'?'مصروف: '+(t.ec||'أخرى'):t.k==='cash'?MV[mvOf(t)][0]:KINDS[t.k].t;by[k]=(by[k]||0)+c}
+  const btx=M.list.filter(t=>t.d.slice(0,10)===d&&bankOf(t)!==0);let bin=0,bout=0;for(const t of btx){const c=bankOf(t);if(c>0)bin+=c;else bout-=c}
   const end=num(M.set.cash0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0),open=end-inn+out;
   return `${banner()}<div class="head"><h1>الصندوق</h1><input type="date" data-in="cd" value="${d}" style="max-width:180px" aria-label="اليوم"></div>
-  <div class="kpis"><div class="kpi hi"><small>في الصندوق الآن</small><b class="num">${fmt(M.cash)}</b></div><div class="kpi"><small>رصيد بداية اليوم</small><b class="num">${fmt(open)}</b></div><div class="kpi"><small>داخل</small><b class="num pos">${fmt(inn)}</b></div><div class="kpi"><small>خارج</small><b class="num neg">${fmt(out)}</b></div><div class="kpi"><small>رصيد نهاية اليوم</small><b class="num">${fmt(end)}</b></div></div>
-  <div class="quick"><button type="button" class="btn pri" data-act="vch" data-k="exp">مصروف</button><button type="button" class="btn" data-act="vch" data-k="rcpt">قبض من حساب</button><button type="button" class="btn" data-act="vch" data-k="pay">دفع لحساب</button><button type="button" class="btn" data-act="vch" data-k="cash" data-dir="in">إيداع في الصندوق</button><button type="button" class="btn" data-act="vch" data-k="cash" data-dir="out">سحب من الصندوق</button><button type="button" class="btn" data-act="dayShare" data-d="${d}">تقرير إقفال اليوم</button></div>
+  <div class="kpis"><div class="kpi hi"><small>في الصندوق الآن</small><b class="num">${fmt(M.cash)}</b></div>${M.bankUsed?`<div class="kpi hi"><small>في المحفظة الآن</small><b class="num">${fmt(M.bank)}</b></div>`:''}<div class="kpi"><small>رصيد بداية اليوم</small><b class="num">${fmt(open)}</b></div><div class="kpi"><small>داخل</small><b class="num pos">${fmt(inn)}</b></div><div class="kpi"><small>خارج</small><b class="num neg">${fmt(out)}</b></div><div class="kpi"><small>رصيد نهاية اليوم</small><b class="num">${fmt(end)}</b></div></div>
+  <div class="quick"><button type="button" class="btn pri" data-act="vch" data-k="exp">مصروف</button><button type="button" class="btn" data-act="vch" data-k="rcpt">قبض من حساب</button><button type="button" class="btn" data-act="vch" data-k="pay">دفع لحساب</button><button type="button" class="btn" data-act="vch" data-k="cash" data-dir="in">إيداع في الصندوق</button><button type="button" class="btn" data-act="vch" data-k="cash" data-dir="out">سحب من الصندوق</button><button type="button" class="btn" data-act="vch" data-k="cash" data-mv="bin">حركة المحفظة</button><button type="button" class="btn" data-act="vch" data-k="cash" data-mv="c2b">تحويل صندوق ⇄ محفظة</button><button type="button" class="btn" data-act="dayShare" data-d="${d}">تقرير إقفال اليوم</button></div>
   ${Object.keys(by).length?`<section class="sec"><h2>حسب النوع</h2><table><tbody>${Object.entries(by).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n ${v<0?'neg':'pos'}">${v>0?'+':''}${fmt(v)}</td></tr>`).join('')}</tbody></table></section>`:''}
   <section class="sec"><h2>حركات الصندوق</h2>${txList(txs,'لا حركة نقدية في هذا اليوم','cash')}</section>
-  <p class="mute" style="font-size:14px">المبالغ المدفوعة «تحويل / محفظة» لا تدخل الصندوق. رصيد الصندوق الافتتاحي من الإعدادات.</p>`};
+  ${M.bankUsed?`<section class="sec"><div class="row sp" style="margin-bottom:6px"><h2>المحفظة (تحويل / محفظة)</h2><button type="button" class="btn sm" data-act="bankSet">ضبط الرصيد</button></div>
+   <p class="mute" style="margin:0 0 8px">في هذا اليوم: داخل <b class="num pos">${fmt(bin)}</b> · خارج <b class="num neg">${fmt(bout)}</b></p>${txList(btx,'لا حركة في المحفظة في هذا اليوم','bank')}</section>`:''}
+  <p class="mute" style="font-size:14px">ما يُدفع أو يُقبض «تحويل / محفظة» يدخل رصيد المحفظة لا الصندوق. الرصيدان الافتتاحيان من الإعدادات.</p>`};
 
 V.orders=()=>{const low=lowItems();
   return `${banner()}<div class="head"><h1>الطلبيات</h1></div>
@@ -191,6 +194,7 @@ V.reports=()=>{const f=ui.f.rep||(ui.f.rep={p:'month',from:dstr(),to:dstr()});co
    <div class="kpi"><small>كلفة البضاعة المباعة</small><b class="num">${fmt(a.cogs)}</b></div>
    <div class="kpi"><small>الربح الإجمالي</small><b class="num pos">${fmt(a.gp)}</b><small>هامش ${a.rev?Math.round(a.gp/a.rev*100):0}%</small></div>
    <div class="kpi"><small>المصاريف</small><b class="num neg">${fmt(a.exp)}</b></div>
+   ${a.adj?`<div class="kpi"><small>فروق الجرد</small><b class="num ${a.adj<0?'neg':'pos'}">${a.adj>0?'+':''}${fmt(a.adj)}</b><small>${a.adj<0?'عجز':'زيادة'} بسعر الكلفة · ${a.adjn===1?'جرد واحد':a.adjn===2?'جردان':a.adjn+' جرد'}</small></div>`:''}
    <div class="kpi"><small>صافي الربح</small><b class="num ${a.net<0?'neg':''}">${fmt(a.net)}</b></div>
    <div class="kpi"><small>المرتجعات</small><b class="num">${fmt(a.ret)}</b>${a.disc?`<small>خصومات ${fmt(a.disc)}</small>`:''}</div></div>
   <div class="two sec"><section><h2>حسب نوع البيع</h2>${hbars([['مفرق',a.ch.r||0],['جملة',a.ch.w||0],['ورشات',a.ch.j||0]])}</section>
@@ -198,10 +202,10 @@ V.reports=()=>{const f=ui.f.rep||(ui.f.rep={p:'month',from:dstr(),to:dstr()});co
   ${(()=>{const b=barsHtml(from,to,a.days);return b?`<section class="sec"><h2>المبيعات اليومية</h2>${b}</section>`:''})()}
   <section class="sec"><h2>حسب التصنيف</h2>${cs.length?`<div class="scroll"><table><thead><tr><th>التصنيف</th><th class="n">المبيعات</th><th class="n">الربح</th><th class="n">النسبة</th></tr></thead><tbody>${cs.map(([c,v])=>`<tr><td>${esc(c)}</td><td class="n">${fmt(v.v)}</td><td class="n">${fmt(v.p)}</td><td class="n">${a.rev?Math.round(v.v/a.rev*100):0}%</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا مبيعات في هذه الفترة</div>'}</section>
   <section class="sec"><h2>أكثر المواد مبيعاً</h2>${its.length?`<div class="scroll"><table><thead><tr><th>المادة</th><th class="n">الكمية</th><th class="n">المبيعات</th><th class="n">الربح</th></tr></thead><tbody>${its.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${fq(r.q)} <small>${esc(r.u||'')}</small></td><td class="n">${fmt(r.v)}</td><td class="n">${fmt(r.p)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا مبيعات في هذه الفترة</div>'}</section>
-  <div class="kpis sec"><div class="kpi"><small>قيمة المخزون بالكلفة</small><b class="num">${fmt(sv)}</b></div><div class="kpi"><small>قيمة المخزون بسعر المفرق</small><b class="num">${fmt(sr)}</b></div><div class="kpi"><small>في الصندوق</small><b class="num">${fmt(M.cash)}</b></div></div>
+  <div class="kpis sec"><div class="kpi"><small>قيمة المخزون بالكلفة</small><b class="num">${fmt(sv)}</b></div><div class="kpi"><small>قيمة المخزون بسعر المفرق</small><b class="num">${fmt(sr)}</b></div><div class="kpi"><small>في الصندوق</small><b class="num">${fmt(M.cash)}</b></div>${M.bankUsed?`<div class="kpi"><small>في المحفظة</small><b class="num">${fmt(M.bank)}</b></div>`:''}</div>
   <div class="two sec"><section><h2>أكبر الديون لنا</h2>${debt.length?`<div class="list">${debt.map(pli).join('')}</div>`:'<div class="empty">لا ديون</div>'}</section>
    <section><h2>ما علينا للآخرين</h2>${cred.length?`<div class="list">${cred.map(pli).join('')}</div>`:'<div class="empty">لا شيء</div>'}</section></div>`};
 
 V.more=()=>`${banner()}<div class="head"><h1>المزيد</h1></div><div class="tiles">${[['people','الحسابات','الزبائن والورشات والموردون'],['buy','المشتريات','فواتير الشراء والمرتجعات'],['docs','الفواتير','سجل كل الفواتير والسندات'],['cash','الصندوق','المصاريف والقبض وإقفال اليوم'],['orders','الطلبيات','النواقص وعروض الأسعار'],['reports','التقارير','الأرباح والمبيعات والديون'],['settings','الإعدادات','بيانات المحل والنسخ الاحتياطي']].map(([v,t,d])=>`<a class="tile" href="#${v}">${navIcon(v)}<b>${t}</b><small class="mute">${d}</small></a>`).join('')}</div>
-  <section class="sec panel"><h2>طلبات المواد من الورشات</h2><p class="mute" style="margin:6px 0 10px">أرسل للورشة رابط الطلب: تكتب المواد وترسلها لك على واتساب، فتفتح الرابط هنا ويتحول إلى عرض سعر تراجعه وتعيده لها مسعّراً.</p>
+  <section class="sec panel"><h2>طلبات المواد من الورشات</h2><p class="mute" style="margin:6px 0 10px">أرسل للورشة أو الزبون رابط الطلب: يختار المواد من قائمة موادك بأسعارها ويرى المجموع، ثم يرسلها لك على واتساب، فتفتح الرابط هنا ويتحول إلى عرض سعر تراجعه وتعيده له مسعّراً.</p>
    <div class="row"><button type="button" class="btn pri" data-act="shareOrderLink">إرسال رابط الطلب لورشة</button><a class="btn" href="#order">تجربة صفحة الطلب</a></div></section>`;

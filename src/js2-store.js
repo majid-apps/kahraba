@@ -77,7 +77,7 @@ function doRebuild(){
     else if(p==='meta/settings')for(const k in d.s||{})if(d.s[k]!=null)m.set[k]=d.s[k]}
   if(!String(m.set.name||'').trim()||m.set.name==='محل الكهرباء')m.set.name=DEF.name;
   if(!String(m.set.phone||'').trim())m.set.phone=DEF.phone;
-  M=m;calc();afterData();
+  M=m;calc();afterData();olKick();
 }
 function eff(t){const tot=num(t.tot),paid=num(t.paid),amt=num(t.amt);
   switch(t.k){case 'sale':case 'issue':return {dr:tot,cr:paid};
@@ -87,11 +87,19 @@ function eff(t){const tot=num(t.tot),paid=num(t.paid),amt=num(t.amt);
     default:return {dr:0,cr:0}}}
 function cashOf(t){if(t.void)return 0;const cashy=(t.pm||'cash')==='cash';const paid=cashy?num(t.paid):0,amt=num(t.amt);
   switch(t.k){case 'sale':case 'issue':case 'bret':return paid;case 'sret':case 'wret':case 'buy':return -paid;
-    case 'rcpt':return cashy?amt:0;case 'pay':return cashy?-amt:0;case 'exp':return -amt;case 'cash':return t.dir==='out'?-amt:amt;default:return 0}}
+    case 'rcpt':return cashy?amt:0;case 'pay':return cashy?-amt:0;case 'exp':return t.pm==='bank'?0:-amt;case 'cash':{const sg=t.dir==='out'?-1:1;return (t.acc==='bank'?(t.tr?-sg:0):sg)*amt}default:return 0}}
+/* المحفظة (تحويل، محفظة إلكترونية، حساب بنكي): ما دُفع أو قُبض «تحويل / محفظة»، وحركاتها وتحويلاتها مع الصندوق */
+function bankOf(t){if(t.void)return 0;const amt=num(t.amt);
+  if(t.k==='cash'){const sg=t.dir==='out'?-1:1;return (t.acc==='bank'?sg:(t.tr?-sg:0))*amt}
+  if(t.pm!=='bank')return 0;const paid=num(t.paid);
+  switch(t.k){case 'sale':case 'issue':case 'bret':return paid;case 'sret':case 'wret':case 'buy':return -paid;case 'rcpt':return amt;case 'pay':case 'exp':return -amt;default:return 0}}
+/* أنواع حركة الصندوق/المحفظة: [الاسم، الحساب، الاتجاه، تحويل بينهما؟] */
+const MV={in:['إيداع في الصندوق','cash','in',0],out:['سحب من الصندوق','cash','out',0],bin:['إيداع في المحفظة','bank','in',0],bout:['سحب من المحفظة','bank','out',0],c2b:['تحويل من الصندوق إلى المحفظة','cash','out',1],b2c:['تحويل من المحفظة إلى الصندوق','bank','out',1]};
+const mvOf=t=>t.tr?(t.acc==='bank'?'b2c':'c2b'):t.acc==='bank'?(t.dir==='out'?'bout':'bin'):(t.dir==='out'?'out':'in');
 const txAmount=t=>['rcpt','pay','exp','cash'].includes(t.k)?num(t.amt):num(t.tot);
 const byDate=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.at||0)-(b.at||0);
 function calc(){
-  const st={},bal={},max={},ja={},list=[],all=[];let cash=num(M.set.cash0);
+  const st={},bal={},max={},ja={},list=[],all=[];let cash=num(M.set.cash0),bank=num(M.set.bank0),bu=!!bank;
   for(const id in M.items)st[id]=num(M.items[id].q0);
   for(const id in M.parties)bal[id]=num(M.parties[id].b0);
   for(const id in M.jobs)ja[id]={iss:0,ret:0,paid:0,disc:0,n:0,last:''};
@@ -100,7 +108,7 @@ function calc(){
     if(t.void)continue;list.push(t);const K=KINDS[t.k];if(!K)continue;
     if(K.s&&t.L)for(const l of t.L)if(l.i)st[l.i]=(st[l.i]||0)+K.s*bq(l);
     if(t.pid){const e=eff(t);bal[t.pid]=(bal[t.pid]||0)+e.dr-e.cr}
-    cash+=cashOf(t);
+    cash+=cashOf(t);const bk=bankOf(t);if(bk){bank+=bk;bu=true}
     const a=t.jid&&ja[t.jid];
     if(a){a.n++;if(t.d>a.last)a.last=t.d;
       if(t.k==='issue'){a.iss+=num(t.tot);a.paid+=num(t.paid)}
@@ -109,7 +117,7 @@ function calc(){
       else if(t.k==='pay')a.paid-=num(t.amt)}
   }
   const desc=(a,b)=>-byDate(a,b);list.sort(desc);all.sort(desc);
-  M.stock=st;M.bal=bal;M.cash=r2(cash);M.max=max;M.ja=ja;M.list=list;M.all=all;
+  M.stock=st;M.bal=bal;M.cash=r2(cash);M.bank=r2(bank);M.bankUsed=bu;M.max=max;M.ja=ja;M.list=list;M.all=all;
   M.itemList=Object.values(M.items).filter(x=>x&&x.id&&!x.del).sort((a,b)=>String(a.n).localeCompare(String(b.n),'ar'));
   M.sx={};for(const it of M.itemList)M.sx[it.id]=norm(`${it.n} ${it.k||''} ${it.c||''}`);
   M.partyList=Object.values(M.parties).filter(x=>x&&x.id&&!x.del).sort((a,b)=>String(a.n).localeCompare(String(b.n),'ar'));
@@ -139,7 +147,7 @@ function stmt(id){const p=M.parties[id];let bal=num(p&&p.b0);const out=[];
   for(const t of M.list.filter(t=>t.pid===id).sort(byDate)){const e=eff(t);if(!e.dr&&!e.cr&&!KINDS[t.k].pay)continue;bal+=e.dr-e.cr;out.push({t,dr:e.dr,cr:e.cr,bal})}
   return out}
 function agg(from,to){
-  const r={rev:0,cogs:0,gp:0,exp:0,cnt:0,ret:0,disc:0,other:0,ch:{r:0,w:0,j:0},cat:{},item:{},expc:{},cin:0,cout:0,days:{}};
+  const r={rev:0,cogs:0,gp:0,exp:0,adj:0,adjn:0,cnt:0,ret:0,disc:0,other:0,ch:{r:0,w:0,j:0},cat:{},item:{},expc:{},cin:0,cout:0,days:{}};
   for(const t of M.list){const d=t.d.slice(0,10);if(d<from||d>to)continue;const k=t.k;
     if(k==='sale'||k==='issue'||k==='sret'||k==='wret'){
       const sg=(k==='sale'||k==='issue')?1:-1,tot=num(t.tot);
@@ -153,8 +161,9 @@ function agg(from,to){
         const key=l.i||('~'+l.n);const ii=r.item[key]||(r.item[key]={n:it?it.n:l.n,u:it?it.u:l.u,q:0,v:0,p:0});ii.q+=sg*bq(l);ii.v+=sg*lv;ii.p+=sg*(lv-lc)}
     }else if(k==='rcpt'&&t.pm==='disc'){r.disc+=num(t.amt);r.rev-=num(t.amt);r.days[d]=(r.days[d]||0)-num(t.amt)}
     else if(k==='pay'&&t.pm==='disc')r.other+=num(t.amt);
+    else if(k==='adj'){for(const l of t.L||[])if(l.i)r.adj+=bq(l)*num(l.c);r.adjn++}   // فروق الجرد بسعر الكلفة: العجز خسارة والزيادة ربح
     else if(k==='exp'){r.exp+=num(t.amt);const c=t.ec||'أخرى';r.expc[c]=(r.expc[c]||0)+num(t.amt)}
     const c=cashOf(t);if(c>0)r.cin+=c;else r.cout-=c}
-  r.gp=r.rev-r.cogs+r.other;r.net=r.gp-r.exp;return r}
+  r.adj=r2(r.adj);r.gp=r.rev-r.cogs+r.other;r.net=r.gp-r.exp+r.adj;return r}
 const lowItems=()=>M.itemList.filter(it=>num(it.min)>0&&(M.stock[it.id]||0)<=num(it.min));
 const sugg=it=>Math.max(1,Math.ceil(num(it.min)*2-(M.stock[it.id]||0)));
