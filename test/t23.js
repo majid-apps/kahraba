@@ -101,6 +101,15 @@ chk('settings: all models busy: key still saved with a note',[await p.evaluate((
 // سطر بلا سعر بين أسطر مسعّرة لا يُحدَّد (قراءة حقيقية لصورة مائلة أزاحت الأسعار سطراً)؛ وفاتورة بلا أسعار كلها تبقى محددة
 chk('priceless line among priced lines unchecked',await p.evaluate(()=>[__T.aiRows([{name:'قاطع 16 أمبير',qty:10,price:0,total:0,unclear:false},{name:'بريزة شوكو',qty:20,price:3500,total:70000,unclear:false}]).map(r=>[r.on,r.weak]),
   __T.aiRows([{name:'قاطع 16 أمبير',qty:10,price:0,total:0,unclear:false},{name:'بريزة شوكو',qty:20,price:0,total:0,unclear:false}]).map(r=>[r.on,r.weak])]),[[[false,true],[true,false]],[[true,false],[true,false]]]);
+// رابط فيه المفتاح #ai=…: يُحذف من العنوان، ويُسأل قبل الحفظ، ويُجرَّب ثم يُحفظ؛ و«رجوع» لا يحفظ شيئاً
+await p.evaluate(()=>{localStorage.removeItem('kh:gk')});
+{const p3=await ctx.newPage();p3.on('pageerror',e=>errs.push('p3: '+e.message));await p3.goto('http://127.0.0.1:8765/h.html#ai='+encodeURIComponent(KEY));await p3.waitForFunction(()=>window.__T&&__T.S.mode==='local');
+ await p3.waitForSelector('#modals [data-ok]');const q=await p3.$eval('#modals .modal',e=>e.textContent);
+ chk('key link: address cleaned, asks with the last 4 chars only',[await p3.evaluate(()=>location.hash),await p3.evaluate(k=>location.href.includes(k),KEY),q.includes(KEY.slice(-4))&&!q.includes(KEY)],['#ai',false,true]);
+ await p3.click('#modals [data-ok]');await p3.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
+ chk('key link: tested and saved',[await p3.evaluate(()=>JSON.parse(localStorage.getItem('kh:gk'))),await p3.$eval('#ai .ai-k',e=>e.value)],[KEY,'']);
+ await p3.evaluate(()=>{location.hash='#ai=other-key-0123456789abcdef'});await p3.waitForSelector('#modals [data-ok]');await p3.click('#modals [data-x]');await p3.waitForTimeout(300);
+ chk('key link declined: nothing saved, box empty',[await p3.evaluate(()=>JSON.parse(localStorage.getItem('kh:gk'))),await p3.$eval('#ai .ai-k',e=>e.value),await p3.evaluate(()=>location.hash)],[KEY,'','#ai']);await p3.close()}
 // ترتيب النماذج من قائمة مفتاح حقيقي (12/2026)
 chk('model order from a real key list',await p.evaluate(()=>__T.aiOrder(['gemini-2.5-flash-preview-tts','gemini-flash-latest','gemini-flash-lite-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash-image','gemini-3-flash-preview','gemini-3.1-flash-lite-preview','gemini-3.1-flash-lite','gemini-3.1-flash-image-preview','gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-3.5-flash','gemini-3.5-flash-lite','gemini-omni-flash-preview','gemini-omni-1.1-flash','gemini-omni-1.2-flash','gemini-3.6-flash','gemini-3.7-flash','gemini-3.8-flash','gemini-3.1-flash-tts-preview','gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3-pro-preview','gemma-3-27b-it'])),
   ['gemini-flash-latest','gemini-3.8-flash','gemini-3.7-flash','gemini-flash-lite-latest','gemini-3.6-flash','gemini-3.5-flash','gemini-2.5-flash','gemini-3-flash-preview']);

@@ -437,9 +437,12 @@ function aiKeyBind(root,after){const inp=$('.ai-k',root),st=$('.ai-st',root);
       try{m=(await aiTry(k,{contents:[{role:'user',parts:[{text:'اكتب كلمة واحدة: نعم'}]}]})).model}catch(e){if(!(e.code===429||e.code>=500))throw e;note=e.code===429?' انتهى حد اليوم الآن، فيعمل لاحقاً.':' Gemini مزدحم الآن، فيعمل بعد قليل.'}
       LS.set('kh:gk',k);inp.value='';st.innerHTML=`✓ يعمل (${esc(m)}): تصوير الفاتورة يقرأ الآن المطبوعة وخط اليد.${note} <button type="button" class="lnk ai-del">إزالة المفتاح</button>`;after&&after(true)}
     catch(e){st.textContent=e.message||String(e)}finally{b.disabled=false}})}
-// الرابط المباشر …/#ai يفتح الإعدادات عند قسم Gemini، وخانة المفتاح جاهزة للصق إن لم يكن مفعّلاً
-function aiGo(){const e=$('#ai');if(!e||e.hidden)return;const t=$('.top');
-  window.scrollTo(0,e.getBoundingClientRect().top+scrollY-(t?t.offsetHeight:0)-10);if(!aiKey()){const k=$('.ai-k',e);if(k)k.focus({preventScroll:true})}}
+// الرابط المباشر …/#ai يفتح الإعدادات عند قسم Gemini، وخانة المفتاح جاهزة للصق إن لم يكن مفعّلاً.
+// و…/#ai=المفتاح يحفظه بضغطة (لكل جوال في المحل): يُحذف من العنوان فوراً، ويُسأل قبل الحفظ، ويُجرَّب كالملصوق
+function aiGo(){const e=$('#ai');if(!e||e.hidden)return;const t=$('.top'),k=$('.ai-k',e),inK=ui.aiIn;ui.aiIn='';
+  window.scrollTo(0,e.getBoundingClientRect().top+scrollY-(t?t.offsetHeight:0)-10);
+  if(inK&&k){ask(`حفظ مفتاح Gemini الذي ينتهي بـ«${inK.slice(-4)}» على هذا الجهاز لقراءة الفواتير بخط اليد؟`,'حفظ وتجربة').then(ok=>{if(ok){k.value=inK;$('.ai-save',e).click()}});return}
+  if(!aiKey()&&k)k.focus({preventScroll:true})}
 function aiPanel(){const el=$('#ai');if(!el)return;if(S.mode==='cloud'){el.hidden=true;return}el.hidden=false;
   const head=on=>on?'✓ تصوير فاتورة المورد يقرؤها بـGemini: المطبوعة والمكتوبة بخط اليد (ويعود إلى القراءة على الجهاز إن تعذّر).':'تصوير الفاتورة يقرأ المطبوعة على الجهاز. لقراءة المكتوبة بخط اليد فعّل Gemini بمفتاح من Google:';
   el.innerHTML=`<h2>قراءة الفواتير بخط اليد</h2><p class="ai-h" style="margin-top:0">${head(!!aiKey())}</p>${aiKeyForm()}`;
