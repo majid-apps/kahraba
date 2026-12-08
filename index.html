@@ -1335,9 +1335,11 @@ async function syCall(fn,args){const ac=new AbortController(),t=setTimeout(()=>a
   if(r.status===404)throw {code:'missing'};if(!r.ok)throw {code:'http'+r.status};
   let j;try{j=await r.json()}catch(e){throw {code:'net'}}if(j&&j.err)throw {code:j.err};return j}
 /* هل السيرفر يقدّم المزامنة؟ (يظهر قسمها في الإعدادات عند النجاح فقط) */
-/* يُحفظ الجواب (نعم دائماً، ولا لست ساعات) فلا يُسأل السيرفر عند كل فتح */
-async function syProbe(){if(SY.on)return true;if(SY.ok!==null||!syCan())return SY.ok;
-  const c=LS.get('kh:syok',null);if(c&&(c.ok===true||c.ok===false&&Date.now()-c.at<216e5)){SY.ok=c.ok;return SY.ok}
+/* يُحفظ الجواب (نعم دائماً، ولا لست ساعات) فلا يُسأل السيرفر عند كل فتح؛ وفتح الإعدادات يسأله من جديد (force) مرة في الجلسة،
+   فيظهر القسم فور تفعيل السيرفر ولو حُفظ «لا» قبله */
+async function syProbe(force){if(SY.on)return true;if(!syCan())return SY.ok;
+  if(!force){if(SY.ok!==null)return SY.ok;
+    const c=LS.get('kh:syok',null);if(c&&(c.ok===true||c.ok===false&&Date.now()-c.at<216e5)){SY.ok=c.ok;return SY.ok}}
   try{await syCall('kh_hello',{});SY.ok=true}catch(e){if(e.code==='missing'||/^http/.test(e.code))SY.ok=false}
   if(SY.ok!==null)LS.set('kh:syok',{ok:SY.ok,at:Date.now()});return SY.ok}
 const syId=o=>o[0]+'\n'+o[1]+'\n'+o[2];
@@ -1404,7 +1406,8 @@ function syPanelHtml(){
     <div class="row"><button type="button" class="btn pri" data-act="syLink">ربط جوال آخر</button><button type="button" class="btn" data-act="syNow">مزامنة الآن</button></div>
     <details style="margin-top:10px"><summary class="mute">خيارات أخرى</summary><div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="syStop">إيقاف المزامنة على هذا الجوال</button><button type="button" class="btn dark" data-act="syDrop">حذف بيانات المحل من السيرفر</button></div></details>`}
 function syPanel(){const el=$('#sy');if(!el)return;const h=syPanelHtml();el.hidden=!h;el.innerHTML=h;
-  if(SY.ok===null&&!SY.on&&syCan())syProbe().then(ok=>{if(ok)syPanel()})}
+  if(!SY.on&&SY.ok!==true&&!SY.probing&&syCan()&&(SY.ok===null||!SY.fresh)){SY.fresh=SY.probing=1;
+    syProbe(true).then(ok=>{SY.probing=0;if(ok)syPanel()},()=>{SY.probing=0})}}
 function syLinkModal(first){const url=syLinkUrl(),msg=`رابط ربط جوال آخر ببيانات ${M.set.name||DEF.name} (لا ترسله لأحد):\n${url}`;
   const m=modal(first?'تعمل المزامنة الآن':'ربط جوال آخر',`${first?'<p style="margin-top:0">تُرفع بيانات المحل الآن مشفّرة. لتعمل من جوال آخر افتح عليه هذا الرابط:</p>':'<p style="margin-top:0">افتح هذا الرابط على الجوال الآخر فتصله بيانات المحل كلها وتبقى متزامنة:</p>'}
     <p dir="ltr" style="text-align:left;word-break:break-all;white-space:normal;user-select:all;background:var(--pan2);padding:8px 10px;border-radius:10px;font-size:13px">${esc(url)}</p>
