@@ -28,7 +28,7 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
    <div class="row"><button type="button" class="btn pri" data-act="backupShare">إرسال نسخة احتياطية (واتساب / Drive)</button><button type="button" class="btn" data-act="backup">تنزيل نسخة احتياطية</button><button type="button" class="btn" data-act="backupCopy">نسخ البيانات</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">استيراد نسخة<input type="file" id="restore" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="btn" data-act="exportItems">تصدير المواد (CSV)</button></div></section>
   <section class="card sec" id="ai" hidden></section>
   <section class="card sec" id="desk" hidden></section>
-  <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة</p>`};
+  <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة<br>الإصدار ${esc(BUILD)}</p>`};
 function saveSettings(form){const E=form.elements,ops=[],s=M.set;
   const val={name:E.name.value.trim()||DEF.name,phone:E.phone.value.trim(),addr:E.addr.value.trim(),foot:E.foot.value.trim(),tag:E.tag.value.trim(),paper:E.paper.value,cash0:num(E.cash0.value),
     cur:E.cur.value.trim()||DEF.cur,rate:num(E.rate.value),round:num(E.round.value),mr:num(E.mr.value),mw:num(E.mw.value),mj:num(E.mj.value),upcost:E.upcost.checked,

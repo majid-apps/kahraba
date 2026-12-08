@@ -1,6 +1,9 @@
 import glob,pathlib,shutil,hashlib,json
 src=pathlib.Path('src')
-js="(()=>{'use strict';\n"+"\n".join(open(f).read() for f in sorted(glob.glob('src/js*.js')))+"\n})();"
+import datetime
+# ختم الإصدار بتوقيت دمشق (+3): يظهر أسفل الإعدادات فيُعرف به هل وصل التحديث
+BUILD=(datetime.datetime.utcnow()+datetime.timedelta(hours=3)).strftime('%-d/%-m %H:%M')
+js="(()=>{'use strict';\nconst BUILD="+json.dumps(BUILD)+";\n"+"\n".join(open(f).read() for f in sorted(glob.glob('src/js*.js')))+"\n})();"
 css=(src/'app.css').read_text()
 html=(src/'shell.html').read_text().replace('/*CSS*/',css).replace('/*JS*/',js)
 assert '</script' not in js.lower(), 'script close in js'
@@ -25,13 +28,13 @@ FONTS=sorted('fonts/'+f.name for f in pathlib.Path('fonts').glob('*.woff2'))
  "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-mask.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},ensure_ascii=False,indent=1))
 v=hashlib.sha1(ph.encode()+(src/'fonts.css').read_bytes()).hexdigest()[:8]
 (P/'sw.js').write_text(f"""const V='kh-{v}',OCR='kh-ocr-1',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-mask.png',{','.join(repr(f) for f in FONTS)}];
-self.addEventListener('install',e=>{{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)));self.skipWaiting()}});
+self.addEventListener('install',e=>{{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{{cache:'reload'}})))));self.skipWaiting()}});
 self.addEventListener('activate',e=>{{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==OCR).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))}});
 self.addEventListener('fetch',e=>{{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
   if(u.origin===location.origin&&u.pathname.includes('/vendor/')){{e.respondWith(caches.open(OCR).then(c=>c.match(r).then(x=>x||fetch(r).then(y=>{{if(y.ok)c.put(r,y.clone());return y}}))));return}}
-  if(u.origin===location.origin){{e.respondWith(caches.open(V).then(async c=>{{
-    const net=fetch(r).then(x=>{{if(x.ok)c.put(r,x.clone());return x}});
-    const old=await c.match(r,{{ignoreSearch:true}})||(r.mode==='navigate'?await c.match('index.html'):null);
+  if(u.origin===location.origin){{e.respondWith(caches.open(V).then(async c=>{{const nav=r.mode==='navigate'&&/\\/(index\\.html)?$/.test(u.pathname);
+    const net=(nav?fetch(r.url,{{cache:'no-cache'}}).then(x=>x.redirected?fetch(r):x):fetch(r)).then(x=>{{if(x.ok&&!x.redirected)c.put(nav?'./':r,x.clone());return x}});
+    const old=nav?await c.match('./')||await c.match('index.html'):await c.match(r,{{ignoreSearch:true}});
     if(!old)return net.catch(()=>c.match('index.html'));
     return Promise.race([net.catch(()=>old),new Promise(ok=>setTimeout(()=>ok(old),3000))])}}));return}}
   if(/fonts\\.(googleapis|gstatic)\\.com$/.test(u.hostname))e.respondWith(caches.match(r).then(x=>x||fetch(r).then(y=>{{const c=y.clone();caches.open(V).then(z=>z.put(r,c));return y}})))}});

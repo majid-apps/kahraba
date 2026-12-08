@@ -130,6 +130,15 @@ chk('model order from a real key list',await p.evaluate(()=>__T.aiOrder(['gemini
  await p5.click('#modals [data-ok]');await p5.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
  chk('fresh phone: key saved, phone set up as the shop',[(await keyOf(p5))[0],await p5.evaluate(()=>localStorage.getItem('kh:role')),await p5.evaluate(()=>location.hash)],[KEY,'"shop"','#ai']);
  await p5.screenshot({path:D+'test/t23-fresh.png'});await c2.close()}
+// جوال اختير له «ورشة أو زبون» (أو ضُغط ذلك خطأً): رابط المفتاح يجعله جوال المحل ويحفظ المفتاح، فلا حاجة لتصفيره
+{const c3=await b.newContext({viewport:{width:390,height:844}});await c3.route(/fonts\.g/,r=>r.abort());await c3.route('https://generativelanguage.googleapis.com/**',gem);
+ const p6=await c3.newPage();p6.on('pageerror',e=>errs.push('p6: '+e.message));await p6.addInitScript(()=>{if(!sessionStorage.getItem('r')){sessionStorage.setItem('r','1');localStorage.setItem('kh:role','"buyer"')}});
+ await p6.goto('http://127.0.0.1:8765/h.html');await p6.waitForFunction(()=>window.__T&&__T.S.mode==='local');await p6.waitForTimeout(300);
+ chk('buyer phone shows the order screen',await p6.evaluate(()=>location.hash),'#order');
+ await p6.goto('http://127.0.0.1:8765/h.html?n=2#ai='+encodeURIComponent(KEY));await p6.waitForFunction(()=>window.__T&&__T.S.mode==='local');await p6.waitForSelector('#modals [data-ok]');
+ await p6.click('#modals [data-ok]');await p6.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
+ chk('buyer phone: key link makes it the shop phone and saves the key',[(await keyOf(p6))[0],await p6.evaluate(()=>localStorage.getItem('kh:role')),await p6.evaluate(()=>location.search+location.hash)],[KEY,'"shop"','?n=2#ai']);
+ chk('settings footer shows the version',await p6.evaluate(()=>/الإصدار \d{1,2}\/\d{1,2} \d\d:\d\d/.test(document.querySelector('#main').textContent)),true);await c3.close()}
 chk('no horizontal overflow (settings)',await p.evaluate(()=>document.documentElement.scrollWidth<=390),true);
 await p.screenshot({path:D+'test/t23-settings.png',fullPage:false});
 chk('only mocked Google calls',reqs.every(r=>r.path.startsWith('/v1beta/models')),true);

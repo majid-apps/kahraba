@@ -449,7 +449,7 @@ function aiKeyBind(root,after){const inp=$('.ai-k',root),st=$('.ai-st',root);
     catch(e){st.textContent=e.message||String(e)}finally{b.disabled=false}})}
 // الرابط المباشر …/#ai يفتح الإعدادات عند قسم Gemini، وخانة المفتاح جاهزة للصق إن لم يكن مفعّلاً.
 // و…/#ai=المفتاح يحفظه بضغطة (لكل جوال في المحل): يُحذف من العنوان فوراً، ويُسأل قبل الحفظ، ويُجرَّب كالملصوق.
-// على جوال جديد لم يُختر دوره يُعدّ جوال المحل (route في js8-init.js)، وإلا ضاع المفتاح خلف سؤال «من يستعمل هذا الجوال؟»
+// الجوال الذي يفتحه يصير جوال المحل (route في js8-init.js): جديداً كان أو اختير له «ورشة أو زبون»، وإلا ضاع المفتاح خلف شاشة الدور
 function aiGo(){const e=$('#ai');if(!e||e.hidden)return;const t=$('.top'),k=$('.ai-k',e),inK=ui.aiIn;ui.aiIn='';
   window.scrollTo(0,e.getBoundingClientRect().top+scrollY-(t?t.offsetHeight:0)-10);
   if(inK&&k){ask(`حفظ مفتاح Gemini الذي ينتهي بـ«${inK.slice(-4)}»${SY.on?' لكل جوالات المحل':' على هذا الجهاز'} لقراءة الفواتير بخط اليد؟`,'حفظ وتجربة').then(ok=>{if(ok){k.value=inK;$('.ai-save',e).click()}});return}
