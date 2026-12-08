@@ -122,6 +122,14 @@ await p.evaluate(async()=>{__T.aiSet(null);await new Promise(r=>setTimeout(r,400
 // ترتيب النماذج من قائمة مفتاح حقيقي (12/2026)
 chk('model order from a real key list',await p.evaluate(()=>__T.aiOrder(['gemini-2.5-flash-preview-tts','gemini-flash-latest','gemini-flash-lite-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash-image','gemini-3-flash-preview','gemini-3.1-flash-lite-preview','gemini-3.1-flash-lite','gemini-3.1-flash-image-preview','gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-3.5-flash','gemini-3.5-flash-lite','gemini-omni-flash-preview','gemini-omni-1.1-flash','gemini-omni-1.2-flash','gemini-3.6-flash','gemini-3.7-flash','gemini-3.8-flash','gemini-3.1-flash-tts-preview','gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3-pro-preview','gemma-3-27b-it'])),
   ['gemini-flash-latest','gemini-3.8-flash','gemini-3.7-flash','gemini-flash-lite-latest','gemini-3.6-flash','gemini-3.5-flash','gemini-2.5-flash','gemini-3-flash-preview']);
+// جوال جديد لم يفتح البرنامج قبلاً: رابط المفتاح لا يضيع خلف سؤال «من يستعمل هذا الجوال؟»
+{const c2=await b.newContext({viewport:{width:390,height:844}});await c2.route(/fonts\.g/,r=>r.abort());await c2.route('https://generativelanguage.googleapis.com/**',gem);
+ const p5=await c2.newPage();p5.on('pageerror',e=>errs.push('p5: '+e.message));await p5.goto('http://127.0.0.1:8765/h.html#ai='+encodeURIComponent(KEY));
+ await p5.waitForFunction(()=>window.__T&&__T.S.mode==='local');await p5.waitForSelector('#modals [data-ok]');
+ chk('fresh phone: key link skips the role question and asks to save',[await p5.evaluate(()=>!!document.querySelector('.role-pick')),/حفظ مفتاح Gemini/.test(await p5.$eval('#modals .modal',e=>e.textContent))],[false,true]);
+ await p5.click('#modals [data-ok]');await p5.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
+ chk('fresh phone: key saved, phone set up as the shop',[(await keyOf(p5))[0],await p5.evaluate(()=>localStorage.getItem('kh:role')),await p5.evaluate(()=>location.hash)],[KEY,'"shop"','#ai']);
+ await p5.screenshot({path:D+'test/t23-fresh.png'});await c2.close()}
 chk('no horizontal overflow (settings)',await p.evaluate(()=>document.documentElement.scrollWidth<=390),true);
 await p.screenshot({path:D+'test/t23-settings.png',fullPage:false});
 chk('only mocked Google calls',reqs.every(r=>r.path.startsWith('/v1beta/models')),true);

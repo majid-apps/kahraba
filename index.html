@@ -1925,7 +1925,8 @@ function aiKeyBind(root,after){const inp=$('.ai-k',root),st=$('.ai-st',root);
       aiSet(k);inp.value='';st.innerHTML=`✓ يعمل (${esc(m)}): تصوير الفاتورة يقرأ الآن المطبوعة وخط اليد${aiWhere()}.${note} <button type="button" class="lnk ai-del">إزالة المفتاح</button>`;after&&after(true)}
     catch(e){st.textContent=e.message||String(e)}finally{b.disabled=false}})}
 // الرابط المباشر …/#ai يفتح الإعدادات عند قسم Gemini، وخانة المفتاح جاهزة للصق إن لم يكن مفعّلاً.
-// و…/#ai=المفتاح يحفظه بضغطة (لكل جوال في المحل): يُحذف من العنوان فوراً، ويُسأل قبل الحفظ، ويُجرَّب كالملصوق
+// و…/#ai=المفتاح يحفظه بضغطة (لكل جوال في المحل): يُحذف من العنوان فوراً، ويُسأل قبل الحفظ، ويُجرَّب كالملصوق.
+// على جوال جديد لم يُختر دوره يُعدّ جوال المحل (route في js8-init.js)، وإلا ضاع المفتاح خلف سؤال «من يستعمل هذا الجوال؟»
 function aiGo(){const e=$('#ai');if(!e||e.hidden)return;const t=$('.top'),k=$('.ai-k',e),inK=ui.aiIn;ui.aiIn='';
   window.scrollTo(0,e.getBoundingClientRect().top+scrollY-(t?t.offsetHeight:0)-10);
   if(inK&&k){ask(`حفظ مفتاح Gemini الذي ينتهي بـ«${inK.slice(-4)}»${SY.on?' لكل جوالات المحل':' على هذا الجهاز'} لقراءة الفواتير بخط اليد؟`,'حفظ وتجربة').then(ok=>{if(ok){k.value=inK;$('.ai-save',e).click()}});return}
@@ -2159,7 +2160,7 @@ const VIEWS=['order','reply','home','sell','jobs','items','people','buy','docs',
 const NARROW=['home','sell','jobs','items'];
 function go(v,keep){ui.keep=!!keep;if(location.hash.slice(1)===v)route();else location.hash=v}
 function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}
-  if(h.startsWith('sync=')){SY.join=h.slice(5);history.replaceState(null,'',location.pathname+location.search+'#home');h='home';if(S.mode!=='loading')syJoin()}if(h.startsWith('ai=')){try{ui.aiIn=decodeURIComponent(h.slice(3)).trim()}catch(e){ui.aiIn=''}history.replaceState(null,'',location.pathname+location.search+'#ai');h='ai'}ui.goAi=h==='ai';if(ui.goAi)h='settings';if(!VIEWS.includes(h))h='home';
+  if(h.startsWith('sync=')){SY.join=h.slice(5);history.replaceState(null,'',location.pathname+location.search+'#home');h='home';if(S.mode!=='loading')syJoin()}if(h.startsWith('ai=')){if(!LS.get(ROLEK,null))setRole('shop');try{ui.aiIn=decodeURIComponent(h.slice(3)).trim()}catch(e){ui.aiIn=''}history.replaceState(null,'',location.pathname+location.search+'#ai');h='ai'}ui.goAi=h==='ai';if(ui.goAi)h='settings';if(!VIEWS.includes(h))h='home';
   if(!ui.keep&&h!==ui.view){ui.job=null;ui.party=null}ui.keep=false;
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
