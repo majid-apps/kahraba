@@ -47,6 +47,7 @@ function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'
 function itemsCsv(){const h=['الاسم','التصنيف','الوحدة','الكلفة','سعر المفرق','سعر الجملة','سعر الورشات','المخزون','الحد الأدنى','الكود','بالدولار'];
   return '﻿'+[h,...M.itemList.map(it=>[it.n,it.c,it.u,num(it.cost),num(it.pr),num(it.pw),num(it.pj),r3(M.stock[it.id]||0),num(it.min),it.k||'',it.usd?'نعم':''])].map(r=>r.map(csvCell).join(',')).join('\r\n')}
 function itemsMenu(){modal('أدوات المواد',`<div class="tiles">
+  <button type="button" class="tile" data-act="scanItems"><b>📷 من صورة فاتورة أو بالصوت</b><small class="mute">صوّر فاتورة المورد أو قل أسماء المواد وأعدادها وأسعارها</small></button>
   <button type="button" class="tile" data-act="importItems"><b>لصق من إكسل</b><small class="mute">أضف أو حدّث مواد كثيرة دفعة واحدة</small></button>
   <button type="button" class="tile" data-act="starter"><b>قائمة جاهزة</b><small class="mute">${STARTER.reduce((s,r)=>s+r[2].split(';').length,0)} مادة كهربائية شائعة بلا أسعار</small></button>
   <button type="button" class="tile" data-act="bulkPrice"><b>تعديل الأسعار بنسبة</b><small class="mute">رفع أو خفض أسعار تصنيف كامل</small></button>

@@ -97,7 +97,7 @@ V.items=()=>{const f=ui.f.items||(ui.f.items={q:'',cat:'',flt:'all',lim:150});ui
   <p class="mute" style="margin:0 0 8px;font-size:14px">قيمة المخزون بسعر الكلفة: <b class="num">${fmt(val)}</b> ${esc(cur())}${rate()?` · الدولار = ${fmt(rate())}`:''}</p>
   <div id="il">${itemRows()}</div>`};
 function itemRows(){const f=ui.f.items,qs=norm(f.q).split(' ').filter(Boolean);
-  if(!M.itemList.length)return `<div class="empty"><p style="margin-top:0">لا مواد بعد.</p><div class="row" style="justify-content:center"><button type="button" class="btn pri" data-act="starter">أضف قائمة مواد كهربائية جاهزة</button><button type="button" class="btn" data-act="importItems">لصق من إكسل</button></div></div>`;
+  if(!M.itemList.length)return `<div class="empty"><p style="margin-top:0">لا مواد بعد.</p><div class="row" style="justify-content:center"><button type="button" class="btn pri" data-act="starter">أضف قائمة مواد كهربائية جاهزة</button><button type="button" class="btn" data-act="scanItems">📷 من صورة فاتورة أو بالصوت</button><button type="button" class="btn" data-act="importItems">لصق من إكسل</button></div></div>`;
   let a=M.itemList.filter(it=>(!f.cat||it.c===f.cat)&&qs.every(w=>M.sx[it.id].includes(w)));
   if(f.flt==='low')a=a.filter(it=>num(it.min)>0&&(M.stock[it.id]||0)<=num(it.min));
   if(f.flt==='out')a=a.filter(it=>(M.stock[it.id]||0)<=0);

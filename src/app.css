@@ -206,3 +206,29 @@ body.solo .sync{display:none}
 .c-foot{text-align:center;margin-top:28px;font-size:14px}.lp{font-size:13px;margin-top:2px}
 .lirow{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:start;cursor:pointer;display:flex;flex-direction:column;gap:2px}.lirow small{color:var(--mute)}
 .lnk{background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit}
+
+/* إضافة مواد من صورة أو بالصوت */
+.sc-btns .btn{flex:1 1 140px;font-size:17px}
+.btn.rec{background:var(--bad);border-color:var(--bad);color:#fff;animation:scp 1.2s ease-in-out infinite}
+@keyframes scp{50%{opacity:.72}}
+.sc-st{font-size:14px;margin:8px 0 10px;min-height:20px;line-height:1.6}
+.sc-tx{display:grid;gap:6px;margin-bottom:12px}
+.sc-tx textarea{min-height:48px;resize:vertical}
+.sc-tx .btn{justify-self:end}
+.sc-row{border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;background:var(--card)}
+.sc-row.has{border-inline-start:4px solid var(--good)}
+.sc-row.off{opacity:.5}
+.sc-r1{display:flex;gap:8px;align-items:center}
+.sc-r1 input[type=checkbox]{width:24px;height:24px;min-height:24px;flex:none;accent-color:var(--accd)}
+.sc-r1 input[data-f=n]{font-weight:600}
+.sc-r2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.3fr);gap:6px;margin:6px 0}
+.sc-r2 label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mute);margin:0}
+.sc-r2 input{min-height:40px;padding:6px 8px}
+.sc-row select{min-height:40px;font-size:14px;padding:6px 8px}
+.sc-src1{display:block;font-size:12px;margin-top:4px;overflow-wrap:anywhere}
+.sc-raw{white-space:pre-wrap;font-size:13px;line-height:1.6;font-family:inherit;max-height:220px;overflow:auto;background:var(--pan);padding:8px;border-radius:8px;margin:6px 0 0}
+.sc-bar{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));background:var(--bg);padding:10px 0 calc(6px + env(safe-area-inset-bottom));margin-top:8px;border-top:1px solid var(--line);z-index:1}
+.sc-bar:empty{display:none}
+.sc-sum{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:15px}
+.sc-bar .row .btn{flex:1 1 150px}
+.sc-note{font-size:12px;margin:6px 0 0}

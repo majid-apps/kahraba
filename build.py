@@ -17,15 +17,18 @@ assert GF in STAND
 # الخط محلي في النسخة المثبّتة: لا انتظار لخوادم Google ويعمل دون إنترنت من أول مرة
 ph=STAND.replace(GF,'').replace('<style>\n','<style>\n'+(src/'fonts.css').read_text(),1).replace('<title>',head+'<title>',1)
 shutil.copytree('fonts',P/'fonts',dirs_exist_ok=True)
+# قارئ الصور (Tesseract.js 7، رخصة Apache-2.0): يُحمَّل عند أول استعمال فقط ويُحفظ في ذاكرة مستقلة لا تُمسح مع كل إصدار
+shutil.copytree('vendor',P/'vendor',dirs_exist_ok=True)
 FONTS=sorted('fonts/'+f.name for f in pathlib.Path('fonts').glob('*.woff2'))
 (P/'index.html').write_text(ph)
 (P/'manifest.webmanifest').write_text(json.dumps({"name":"الياسين — دفتر محل الكهرباء","short_name":"الياسين","lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","background_color":"#101217","theme_color":"#101217",
  "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-mask.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},ensure_ascii=False,indent=1))
 v=hashlib.sha1(ph.encode()+(src/'fonts.css').read_bytes()).hexdigest()[:8]
-(P/'sw.js').write_text(f"""const V='kh-{v}',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-mask.png',{','.join(repr(f) for f in FONTS)}];
+(P/'sw.js').write_text(f"""const V='kh-{v}',OCR='kh-ocr-1',FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-mask.png',{','.join(repr(f) for f in FONTS)}];
 self.addEventListener('install',e=>{{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)));self.skipWaiting()}});
-self.addEventListener('activate',e=>{{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))}});
+self.addEventListener('activate',e=>{{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==OCR).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))}});
 self.addEventListener('fetch',e=>{{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
+  if(u.origin===location.origin&&u.pathname.includes('/vendor/')){{e.respondWith(caches.open(OCR).then(c=>c.match(r).then(x=>x||fetch(r).then(y=>{{if(y.ok)c.put(r,y.clone());return y}}))));return}}
   if(u.origin===location.origin){{e.respondWith(caches.open(V).then(async c=>{{
     const net=fetch(r).then(x=>{{if(x.ok)c.put(r,x.clone());return x}});
     const old=await c.match(r,{{ignoreSearch:true}})||(r.mode==='navigate'?await c.match('index.html'):null);

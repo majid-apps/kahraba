@@ -113,7 +113,7 @@ function edView(){const ed=ui.ed,K=KINDS[ed.k],no=ed.no||((M.max[ed.k]||0)+1),j=
   ${ed.k==='adj'?'<div class="banner">أضف المواد التي عددتها واكتب الكمية الموجودة فعلياً؛ يُسجَّل الفرق زيادةً أو نقصاً.</div>':''}
   <div class="ed-body"><div class="ed-pick">
    <input id="ed-q" data-in="edq" placeholder="ابحث عن مادة أو امسح الباركود" autocomplete="off" value="${esc(ed.q)}" enterkeyhint="search" aria-label="بحث عن مادة">
-   <div class="row" style="margin-top:8px">${svc?'<button type="button" class="btn sm" data-act="addSvc">+ أجور / خدمة</button>':''}<button type="button" class="btn sm" data-act="quickItem">+ مادة جديدة</button></div>
+   <div class="row" style="margin-top:8px">${svc?'<button type="button" class="btn sm" data-act="addSvc">+ أجور / خدمة</button>':''}<button type="button" class="btn sm" data-act="quickItem">+ مادة جديدة</button>${['buy','po','bret'].includes(ed.k)?'<button type="button" class="btn sm" data-act="scanItems">📷🎤 من فاتورة أو بالصوت</button>':''}</div>
    <div class="res" id="ed-res">${resHtml()}</div></div>
    <div class="ed-cart"><div class="lines" id="ed-lines">${linesHtml()}</div><div class="tots" id="ed-tots">${totsHtml()}</div>
    <div class="fld" style="margin-top:12px"><label for="ed-note">ملاحظة</label><input id="ed-note" data-in="note" value="${esc(ed.note)}" placeholder="اختياري" autocomplete="off"></div></div></div>

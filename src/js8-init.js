@@ -26,6 +26,7 @@ const ACT={...REQ_ACT,
   add:a=>addItem(a.dataset.id),
   edcat:a=>{ui.ed.cat=ui.ed.cat===a.dataset.v?'':a.dataset.v;$('#ed-res').innerHTML=resHtml()},
   addSvc:()=>{ui.ed.L.push({i:null,n:'أجور تمديد',u:'',q:1,p:0,c:0,svc:1,man:1});drawLines();const i=ui.ed.L.length-1;const p=$(`input[data-in=p][data-i="${i}"]`);if(p){p.focus();p.select()}},
+  scanItems:()=>scanSheet(),
   quickItem:()=>editItem(null,{n:ui.ed&&ui.view==='sell'?ui.ed.q:''},id=>{if(ui.view==='sell'&&ui.ed)addItem(id)}),
   unit:a=>{const i=+a.dataset.i,l=ui.ed.L[i],it=l&&M.items[l.i];if(!hasU2(it))return;const big=(num(l.f)||1)===1;l.f=big?num(it.f2):1;l.u=big?it.u2:(it.u||'');
     l.c=r2(costOf(it)*l.f);l.p=['buy','bret','po'].includes(ui.ed.k)?l.c:big?priceOf2(it,ui.ed.lv):priceOf(it,ui.ed.lv);l.man=0;drawLines()},
