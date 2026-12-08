@@ -21,10 +21,13 @@ function cmpTag(c,p,sep=' · '){if(!(Math.abs(p)>=1))return '';const d=Math.roun
   return `${sep}<span class="${d>0?'pos':'neg'}" title="مقارنة بالفترة السابقة">${d>0?'▲':'▼'} ${Math.min(999,Math.abs(d))}%</span>`}
 /* لكل مادة: آخر بيع أو صرف، وأول حركة مخزون، وآخر مورد اشتُريت منه؛ وأول يوم فيه حركة (بداية التسجيل) */
 let RS={M:null,v:null};
-function itemStats(){if(RS.M===M)return RS.v;const last={},first={},sup={};let start='';
+function itemStats(){if(RS.M===M)return RS.v;const last={},first={},sup={},Y=M.yr;let start='';
   for(const t of M.list){const d=t.d.slice(0,10),K=KINDS[t.k];start=d;if(!K||!K.s||!t.L)continue;const out=t.k==='sale'||t.k==='issue';
     for(const l of t.L){if(!l.i)continue;first[l.i]=d;if(out&&!last[l.i])last[l.i]=d;if(t.k==='buy'&&t.pid&&!sup[l.i])sup[l.i]=t.pid}}
-  RS={M,v:{last,first,sup,start:start||dstr()}};return RS.v}
+  // بعد إقفال السنة: آخر بيع وآخر مورد وأول يوم من الأرشيف، وسرعة البيع من أول يوم بعد الإقفال (live)
+  start=start||dstr();let live=start;if(Y){for(const id in Y.ls)if(!last[id]&&Y.ls[id])last[id]=Y.ls[id];for(const id in Y.sup)if(!sup[id]&&Y.sup[id])sup[id]=Y.sup[id];
+    const nx=addDays(Y.to,1);if(Y.start&&Y.start<start)start=Y.start;if(live<nx)live=nx;if(start>live)start=live}
+  RS={M,v:{last,first,sup,start,live}};return RS.v}
 
 /* ===== المواد ===== */
 function repItems(from,to,f){const a=agg(from,to),S=itemStats(),t0=dstr(),srt=['p','m','lm'].includes(f.is)?f.is:'p';
@@ -56,8 +59,9 @@ function repItems(from,to,f){const a=agg(from,to),S=itemStats(),t0=dstr(),srt=['
 /* ===== الحسابات ===== */
 /* مدة السداد: الدين الأقدم يُسدَّد أولاً، وتُحسب الأيام لما بقي ديناً يوماً أو أكثر (الدفع في يوم الفاتورة لا يدخل المتوسط) */
 let PD={M:null,v:null};
-function payDays(){if(PD.M===M)return PD.v;const Q={},CR={},S={};let A=0,W=0;
-  for(const p of M.partyList){if(p.ty==='s')continue;const b0=num(p.b0);Q[p.id]=b0>0?[{d:'',v:b0}]:[];CR[p.id]=b0<0?-b0:0;S[p.id]={a:0,w:0}}
+function payDays(){if(PD.M===M)return PD.v;const Q={},CR={},S={},Y=M.yr;let A=0,W=0;
+  for(const p of M.partyList){if(p.ty==='s')continue;const o=openQ(p.id),y=Y&&Y.pa[p.id];Q[p.id]=o.q;CR[p.id]=o.cr;
+    S[p.id]=Array.isArray(y)?{a:num(y[0]),w:num(y[1])}:{a:0,w:0};A+=S[p.id].a;W+=S[p.id].w}
   for(let i=M.list.length-1;i>=0;i--){const t=M.list[i],q=Q[t.pid];if(!q)continue;const e=eff(t),d=t.d.slice(0,10);if(e.dr>0)q.push({d,v:e.dr});let c=CR[t.pid]+e.cr;
     while(c>0.009&&q.length){const x=q[0],u=Math.min(x.v,c);if(x.d&&d>x.d){const n=Math.round((pdate(d)-pdate(x.d))/864e5);S[t.pid].a+=u*n;S[t.pid].w+=u;A+=u*n;W+=u}
       x.v-=u;c-=u;if(x.v<=0.009)q.shift()}CR[t.pid]=c}
@@ -91,7 +95,7 @@ const REO_W=[['30','30 يوماً'],['60','60 يوماً'],['90','90 يوماً'
 const reoOpt=f=>({w:[30,60,90].includes(+f.w)?+f.w:60,c:[7,15,30,60].includes(+f.c)?+f.c:30});
 /* المقترح = متوسط البيع اليومي × المدة + الحد الأدنى − المخزون؛ بالوحدة الكبيرة (لفة، كرتونة) إن بلغ نصفها */
 function reoRows(win,cover){const S=itemStats(),t0=dstr(),from=addDays(t0,-(win-1));
-  const span=Math.max(1,Math.min(win,dago(S.start)+1)),out={};
+  const span=Math.max(1,Math.min(win,dago(S.live)+1)),out={};
   for(const t of M.list){if(t.d.slice(0,10)<from)break;const sg=t.k==='sale'||t.k==='issue'?1:t.k==='sret'||t.k==='wret'?-1:0;if(!sg)continue;
     for(const l of t.L||[])if(l.i)out[l.i]=(out[l.i]||0)+sg*bq(l)}
   const rows=[];for(const it of M.itemList){const avg=Math.max(0,out[it.id]||0)/span,st=M.stock[it.id]||0,mn=num(it.min);
@@ -102,12 +106,12 @@ function reoRows(win,cover){const S=itemStats(),t0=dstr(),from=addDays(t0,-(win-
   const G={};for(const r of rows)(G[r.g]||(G[r.g]=[])).push(r);
   const val=g=>g.reduce((s,r)=>s+r.q*r.c,0);const keys=Object.keys(G).sort((a,b)=>(a?0:1)-(b?0:1)||val(G[b])-val(G[a]));
   return {rows,span,G,keys,val}}
-function repReo(f){const o=reoOpt(f),{span,G,keys,val}=reoRows(o.w,o.c);
+function repReo(f){const o=reoOpt(f),{span,G,keys,val}=reoRows(o.w,o.c),S0=itemStats();
   const left=r=>r.st<=0?'نفد':r.left<1?'يكفي أقل من يوم':'يكفي '+ndays(Math.floor(r.left));
   return `<p class="mute" style="margin-top:0">الكمية المقترحة = ما يُباع في المدة المختارة + الحد الأدنى − المخزون. مجمّعة حسب آخر مورد اشتريت منه المادة.</p>
   <div class="row" style="margin-bottom:6px;align-items:center"><small class="mute" style="min-width:92px">سرعة البيع في آخر</small><div class="seg">${seg('rpw',REO_W,String(o.w))}</div></div>
   <div class="row" style="margin-bottom:10px;align-items:center"><small class="mute" style="min-width:92px">اطلب ما يكفي</small><div class="seg">${seg('rpc',REO_C,String(o.c))}</div></div>
-  ${span<o.w?`<p class="mute">بدأ التسجيل منذ ${ndays(span)} فقط، فسرعة البيع محسوبة عليها.</p>`:''}
+  ${span<o.w?`<p class="mute">${M.yr&&S0.live>S0.start?'بعد إقفال السنة':'بدأ التسجيل'} منذ ${ndays(span)} فقط، فسرعة البيع محسوبة عليها.</p>`:''}
   ${keys.length?keys.map(k=>{const g=G[k],p=k&&M.parties[k];
     return `<section class="sec"><div class="row sp" style="margin-bottom:6px"><h2>${p?esc(p.n):'بلا مورد سابق'} <small class="mute">(${g.length})</small></h2><button type="button" class="btn pri" data-act="poReo" data-id="${esc(k)}">طلبية بها</button></div>
      <div class="scroll"><table><thead><tr><th>المادة</th><th class="n">المخزون</th><th class="n">المقترح</th></tr></thead><tbody>${g.map(r=>`<tr class="click" data-act="item" data-id="${esc(r.it.id)}"><td>${esc(r.it.n)}<br><small class="${r.st<=0?'neg':r.left!=null&&r.left<7?'owe':'mute'}">${r.avg>0?`يُباع ${fq(Math.round(r.avg*300)/10)} ${esc(r.it.u||'')} في الشهر · ${left(r)}`:`تحت الحد الأدنى (${fq(r.it.min)})`}</small></td><td class="n">${fq(r.st)}</td><td class="n"><b>${fq(r.q)}</b> ${esc(r.u)}</td></tr>`).join('')}</tbody></table></div>

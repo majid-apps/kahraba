@@ -61,16 +61,16 @@ function jobShare(id){const j=M.jobs[id],a=M.ja[id],w=M.parties[j.pid],rem=jobRe
   <table><thead><tr><th>المادة</th><th class="n">مصروف</th><th class="n">مرتجع</th><th class="n">صافي</th><th class="n">السعر</th><th class="n">القيمة</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${fq(r.iq)}</td><td class="n">${r.rq?fq(r.rq):''}</td><td class="n">${fq(r.nq)}</td><td class="n">${fmt(r.p)}</td><td class="n">${fmt(r.nv)}</td></tr>`).join('')}</tbody></table>
   <table class="t"><tr><td>قيمة المواد الصافية</td><td class="n">${fmt(a.iss-a.ret)}</td></tr><tr><td>المدفوع</td><td class="n">${fmt(a.paid)}</td></tr>${a.disc?`<tr><td>الخصم</td><td class="n">${fmt(a.disc)}</td></tr>`:''}<tr class="big"><td>${rem>=0?'الباقي':'له'}</td><td class="n">${fmt(Math.abs(rem))} ${esc(cur())}</td></tr></table><hr><div class="c m">${esc(M.set.foot||'')}</div>`;
   share('كشف المشروع',`كشف-${j.n}`,o.join('\n'),inner,[['للورشة',w&&w.ph],['لصاحب المشروع',j.ph]])}
-function stmtShare(id){const p=M.parties[id],rows=stmt(id),b=M.bal[id]||0;
+function stmtShare(id){const p=M.parties[id],rows=stmt(id),b=M.bal[id]||0,b0=b0Of(id),b0t=M.yr&&num(M.yr.db[id])?'الرصيد حتى '+fdate(M.yr.to):'رصيد سابق';
   const o=[`*${M.set.name||DEF.name}*`,`كشف حساب: ${p.n}`,`حتى ${fdate(dstr())}`,'—————'];
   for(const r of rows.slice(-15))o.push(`${fdate(r.t.d)} ${stmtLabel(r.t)}: ${r.dr?'عليه '+fmt(r.dr):''}${r.dr&&r.cr?' / ':''}${r.cr?'له '+fmt(r.cr):''}`);
   o.push('—————',`*الرصيد: ${balTxt(b)} ${cur()}*`);if(b>0.009&&p.ty!=='s')o.push('نرجو التكرم بتسديد المبلغ، مع الشكر.');
-  const inner=`${shopHead()}<div class="c"><b>كشف حساب</b></div><div class="m">الاسم: ${esc(p.n)} · حتى ${fdate(dstr())}</div><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${num(p.b0)?`<tr><td></td><td>رصيد سابق</td><td class="n">${num(p.b0)>0?fmt(p.b0):''}</td><td class="n">${num(p.b0)<0?fmt(-num(p.b0)):''}</td><td class="n">${balTxt(p.b0)}</td></tr>`:''}${rows.map(r=>`<tr><td>${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}</td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}</tbody></table><table class="t"><tr class="big"><td>الرصيد</td><td class="n">${balTxt(b)} ${esc(cur())}</td></tr></table>`;
+  const inner=`${shopHead()}<div class="c"><b>كشف حساب</b></div><div class="m">الاسم: ${esc(p.n)} · حتى ${fdate(dstr())}</div><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${b0?`<tr><td></td><td>${b0t}</td><td class="n">${b0>0?fmt(b0):''}</td><td class="n">${b0<0?fmt(-b0):''}</td><td class="n">${balTxt(b0)}</td></tr>`:''}${rows.map(r=>`<tr><td>${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}</td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}</tbody></table><table class="t"><tr class="big"><td>الرصيد</td><td class="n">${balTxt(b)} ${esc(cur())}</td></tr></table>`;
   share('كشف حساب',`كشف-حساب-${p.n}`,o.join('\n'),inner,[['',p.ph]])}
 function dayShare(d){const a=agg(d,d);const txs=M.list.filter(t=>t.d.slice(0,10)===d);let inn=0,out=0;for(const t of txs){const c=cashOf(t);if(c>0)inn+=c;else out-=c}
-  const end=num(M.set.cash0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0);
+  const end=cash0Of()+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0);
   const o=[`*${M.set.name||DEF.name}*`,`تقرير إقفال ${DAYS[pdate(d).getDay()]} ${fdate(d)}`,'—————',`المبيعات: ${fmt(a.rev)} (${a.cnt} فاتورة)`,`المرتجعات: ${fmt(a.ret)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,'—— الصندوق ——',`رصيد البداية: ${fmt(end-inn+out)}`,`داخل: ${fmt(inn)}`,`خارج: ${fmt(out)}`,`*رصيد النهاية: ${fmt(end)} ${cur()}*`];
-  if(M.bankUsed){let bi=0,bo=0;for(const t of txs){const c=bankOf(t);if(c>0)bi+=c;else bo-=c}const be=num(M.set.bank0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+bankOf(t),0);
+  if(M.bankUsed){let bi=0,bo=0;for(const t of txs){const c=bankOf(t);if(c>0)bi+=c;else bo-=c}const be=bank0Of()+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+bankOf(t),0);
     o.push('—— المحفظة ——',`داخل: ${fmt(bi)}`,`خارج: ${fmt(bo)}`,`*رصيد المحفظة: ${fmt(be)} ${cur()}*`)}
   share('تقرير إقفال اليوم',`إقفال-${d}`,o.join('\n'),`${shopHead()}<pre style="font:inherit;white-space:pre-wrap">${esc(o.slice(1).join('\n').replace(/\*/g,''))}</pre>`)}
 function repShare(){const f=ui.f.rep||{p:'month'};const [from,to]=range(f),a=agg(from,to);
@@ -108,5 +108,6 @@ function voucher(k,o={},editId){const old=editId&&M.tx[editId];const K=KINDS[k];
     if((k==='rcpt'||k==='pay')&&!v.pid)return toast('اختر الحساب','bad');
     const t={id:old?old.id:uid(),k,no:old?old.no:(M.max[k]||0)+1,d:(E.d.value||tstr()).replace('T',' ').slice(0,16),doc:old?old.doc:pickDoc(),
       pid:v.pid||null,jid:(E.jid&&E.jid.value)||null,amt,pm:E.pm?E.pm.value:'cash',ec:E.ec?E.ec.value:null,dir:E.mv?MV[E.mv.value][2]:null,acc:E.mv&&MV[E.mv.value][1]==='bank'?'bank':null,tr:E.mv&&MV[E.mv.value][3]?1:null,note:E.note.value.trim(),void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
+    if(yrDate(t.d))return toast(yrMsg(),'bad');
     put('days',t.id,t,t.doc);done(m);toast('تم الحفظ');showTx(t.id)};
 }

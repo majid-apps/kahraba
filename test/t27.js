@@ -36,7 +36,8 @@ chk('A: list uploaded (5 items, deleted one left out)',/✓ رُفعت القا�
 chk('A: message names the shop and asks to pick from the list',[/لطلب المواد من \*محل الاختبار\*/.test(s1.msg),/اختر ما تحتاجه من قائمة المواد/.test(s1.msg)],[true,true]);
 chk('link stays short',s1.link.length-U.length<400,true);
 chk('server: one list room, one record',[PG('select count(*) from kahraba.shops'),PG("select count(*) from kahraba.recs where path='list/v1' and f='l' and k='v'")],['1','1']);
-chk('server holds only encrypted text',PG("select count(*) from kahraba.recs where v !~ '^[A-Za-z0-9_-]+$' or v like '%I1%'"),'0');
+// مشفّر = base64url لا غير، وطوله 39 على الأقل (12 بايت IV و16 بايت وسم وبايت محتوى): النص والمعرّف الخام لا يمران. (كان يفحص «I1» فيفشل أحياناً حين يقع في النص المشفّر صدفةً)
+chk('server holds only encrypted text',PG("select count(*) from kahraba.recs where v !~ '^[A-Za-z0-9_-]{39,}$'"),'0');
 await closeAll(A.p);
 
 // 2) الورشة تفتح الرابط على جوال جديد: تنزل القائمة وتعمل باسم المحل ورقمه

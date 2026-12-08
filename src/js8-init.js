@@ -103,7 +103,7 @@ const IN={...REQ_IN,
   rto:el=>{if(el.value){ui.f.rep.to=el.value;render()}}
 };
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(k&&IN[k]&&(ui.ed||!/^(edq|q|p|ln|act|disc|paid|pm|note|edd)$/.test(k)))IN[k](e.target)});
-document.addEventListener('change',e=>{if(e.target.id==='restore'&&e.target.files[0]){restore(e.target.files[0]);e.target.value=''}});
+document.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(e.target.id==='restore'){restore(f);e.target.value=''}else if(e.target.id==='archfile'){archFromFile(f);e.target.value=''}});
 document.addEventListener('submit',e=>{if(e.target.id==='sf'){e.preventDefault();saveSettings(e.target)}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){const ms=$$('#modals .mback');if(ms.length){ms[ms.length-1].close();e.preventDefault()}return}
@@ -119,6 +119,7 @@ function go(v,keep){ui.keep=!!keep;if(location.hash.slice(1)===v)route();else lo
 function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}if(h.startsWith('order=')){openShopLink(h.slice(6));return}
   if(h.startsWith('sync=')){SY.join=h.slice(5);history.replaceState(null,'',location.pathname+location.search+'#home');h='home';if(S.mode!=='loading')syJoin()}if(h.startsWith('ai=')){if(LS.get(ROLEK,null)!=='shop')setRole('shop');try{ui.aiIn=decodeURIComponent(h.slice(3)).trim()}catch(e){ui.aiIn=''}history.replaceState(null,'',location.pathname+location.search+'#ai');h='ai'}ui.goAi=h==='ai';if(ui.goAi)h='settings';if(!VIEWS.includes(h))h='home';
   if(!ui.keep&&h!==ui.view){ui.job=null;ui.party=null}ui.keep=false;
+  if(h==='sell'&&S.vk)h='docs';
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
@@ -140,19 +141,22 @@ function afterData(){syncBadge();
   const ae=document.activeElement;
   if(ui.live&&ae&&ae.matches&&ae.matches('#main input,#main select,#main textarea'))ui.live();else render()}
 
-async function init(){lockNow();
-  S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);
-  const d=LS.get(DRAFTK,null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d;
+/* ما ينتظر الإرسال والمسودة: لا يُقرأ في الأرشيف المفتوح (لا يُكتب فيه شيء) */
+const loadPend=()=>{S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);const d=LS.get(DRAFTK,null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d};
+async function init(){lockNow();S.vk=SS.get(VIEWK)||'';
+  if(!S.vk)loadPend();
   calc();addEventListener('hashchange',route);route();
   const has=!!(window.claude&&typeof window.claude.use==='function');
   if(has){CAP.dl=window.claude.use('downloads').catch(()=>null);CAP.desk=window.claude.use('desktop').catch(()=>null)}
+  if(S.vk){if(await viewInit(S.vk)){syncBadge();return}loadPend()}   // أرشيف مفتوح للقراءة فقط: لا سحابة ولا مزامنة (وإن تعذّر فتحه يكمل البرنامج عادياً)
   let db=null;if(has){try{db=await window.claude.use('db')}catch(e){db=null}}
   if(db){S.db=db;S.mode='cloud';syncBadge();for(const c of COLS)sub(c);
     setTimeout(()=>{S.slow=true;syncBadge();if(S.loaded.size<COLS.length){rebuild(true)}},10000);
     flush();addEventListener('online',flush);document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
     addEventListener('beforeunload',e=>{if(S.out.length){e.preventDefault();e.returnValue=''}})}
   else{S.mode='local';let r=null,st;try{r=await IDB.get('remote');st=await IDB.get(SYK)}catch(e){}if(!r)r=LS.get(LOCALK,{});if(st===undefined)st=LS.get('kh:sync',null);S.remote=r||{};COLS.forEach(c=>S.loaded.add(c));rebuild(true);
-    await syLoad(st);aiMigrate();if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
+    await syLoad(st);if(yrCompact())saveLocal();   // بعد syLoad: saveLocal يحفظ حالة المزامنة معها
+    aiMigrate();if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
     if(!has&&(location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
   syncBadge()}

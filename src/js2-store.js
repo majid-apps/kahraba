@@ -6,6 +6,10 @@ const OUTK='kh:out',DEADK='kh:dead',DRAFTK='kh:draft',LOCALK='kh:local';
 const S={mode:'loading',db:null,remote:{},merged:{},out:[],dead:[],busy:false,retry:0,err:'',loaded:new Set(),fresh:new Set(),unsub:{},slow:false};
 const pathOf=(col,key,docId)=>col==='days'?'days/'+docId:col==='meta'?'meta/settings':`${col}/b${h32(String(key))%BK[col]}`;
 function applyOp(docs,op){const d={...(docs[op.path]||{})};d[op.f]={...(d[op.f]||{}),[op.k]:op.v};docs[op.path]=d}
+/* مثل applyOp لعمليات كثيرة: يُنسخ كل مستند وكل حقل مرة واحدة (إقفال السنة والمزامنة يكتبان آلاف السجلات في المستند نفسه) */
+function applyOps(docs,ops){if(ops.length<64){for(const op of ops)applyOp(docs,op);return}const seen=new Map();
+  for(const op of ops){let s=seen.get(op.path);if(!s){s={d:{...(docs[op.path]||{})},f:new Set()};seen.set(op.path,s);docs[op.path]=s.d}
+    if(!s.f.has(op.f)){s.d[op.f]={...(s.d[op.f]||{})};s.f.add(op.f)}s.d[op.f][op.k]=op.v}}
 
 const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('daftar-kahraba',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
@@ -16,12 +20,14 @@ async function saveLocal(){if(slBusy){slDirty=true;return}slBusy=true;
   try{do{slDirty=false;const st=syState();try{await IDB.setMany({remote:S.remote,[SYK]:st})}catch(e){LS.set('kh:sync',st);if(!LS.set(LOCALK,S.remote)){toast('تعذّر الحفظ على هذا الجهاز','bad');break}}}while(slDirty)}finally{slBusy=false}}
 
 /* كل كتابة = مفتاح داخل مستند مجمّع؛ الدمج بالمفتاح يمنع ضياع كتابات جهازين معاً */
-function putMany(list,sort){
-  const ops=list.map(([col,key,val,docId])=>({path:pathOf(col,key,docId),f:FLD[col],k:String(key),v:val}));
+const opOf=(col,key,val,docId)=>({path:pathOf(col,key,docId),f:FLD[col],k:String(key),v:val});
+function putMany(list,sort){return putOps(list.map(x=>opOf(...x)),sort)}
+/* الكتابة الفعلية: سجلات [المستند، الحقل، المفتاح، القيمة]؛ القيمة null تحذف السجل. الأرشيف المفتوح للقراءة فقط */
+function putOps(ops,sort){if(S.mode==='view'){toast('هذا أرشيف للقراءة فقط: اخرج منه لتسجّل','bad');return false}
   if(sort)ops.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
   if(S.mode==='cloud'){S.out.push(...ops);LS.set(OUTK,S.out);flush()}
-  else{const t=Date.now();for(const op of ops){applyOp(S.remote,op);if(SY.on)SY.out.push([op.path,op.f,op.k,op.v,t])}saveLocal();syKick()}
-  rebuild(true);
+  else{const t=Date.now();applyOps(S.remote,ops);if(SY.on)for(const op of ops)SY.out.push([op.path,op.f,op.k,op.v,t]);saveLocal();syKick()}
+  rebuild(true);return true
 }
 const put=(col,key,val,docId)=>putMany([[col,key,val,docId]]);
 
@@ -57,6 +63,7 @@ function sub(c){
 }
 function syncBadge(){const el=$('#sync');if(!el)return;let c='',t='';
   if(S.mode==='loading'){c='wait';t='جارٍ التحميل…'}
+  else if(S.mode==='view'){c='wait';t='أرشيف للقراءة فقط'}
   else if(S.mode==='local'&&SY.on){const n=SY.out.length;c=SY.err?'err':SY.busy||n?'wait':'ok';t=SY.err?(n?`غير متصل · ${n} بانتظار الإرسال`:'غير متصل'):SY.busy?(SY.prog||'جارٍ المزامنة…'):n?'جارٍ المزامنة…':'متزامن'}
   else if(S.mode==='local'){c='wait';t='على هذا الجهاز'}
   else if(S.out.length){c=S.err?'err':'wait';t=S.err?`غير متصل · ${S.out.length} بانتظار الحفظ`:'جارٍ الحفظ…'}
@@ -75,10 +82,34 @@ function doRebuild(){
     if(c==='cat')Object.assign(m.items,d.i);else if(c==='ppl')Object.assign(m.parties,d.p);
     else if(c==='jobs')Object.assign(m.jobs,d.j);else if(c==='days')Object.assign(m.tx,d.t);
     else if(p==='meta/settings')for(const k in d.s||{})if(d.s[k]!=null)m.set[k]=d.s[k]}
+  m.yr=yrFrom(docs);
   if(!String(m.set.name||'').trim()||m.set.name==='محل الكهرباء')m.set.name=DEF.name;
   if(!String(m.set.phone||'').trim())m.set.phone=DEF.phone;
   M=m;calc();afterData();olKick();
 }
+/* إقفال السنة (js7d-year.js): الرأس meta/yr {to: آخر يوم مُقفل، pto: الإقفال قبله، p: خانة الأرصدة yr/a أو yr/b، at، start: أول يوم في الدفتر،
+   n: عدد المؤرشف، dc وdbk: الصندوق والمحفظة، bu، hist، prev}. الخانة فيها أثر الحركات المؤرشفة على كل رصيد، سجلاً لكل مادة وحساب ومشروع،
+   فلا يُكتب فوق «الكمية الافتتاحية» ولا «الرصيد السابق» نفسيهما (تعديل مادة من جوال لم يتزامن بعد لا يفسد الإقفال):
+   q المخزون · b الأرصدة · bq الديون غير المسددة يوم الإقفال بتواريخها · pa [مجموع المبلغ×الأيام، المبلغ] لمدة السداد · j المشاريع · no آخر رقم لكل نوع
+   · ls آخر بيع · sp آخر مورد · x معرّفات حركات آخر إقفال (أجزاء مفصولة بفواصل) */
+let YC={h:null,d:null,v:null};
+function yrFrom(docs){const hd=docs['meta/yr'],h=hd&&hd.h&&hd.h.v;if(!h||typeof h!=='object'||!/^\d{4}-\d\d-\d\d$/.test(String(h.to)))return null;
+  const d=(/^yr\/[ab]$/.test(String(h.p))&&docs[h.p])||{};if(YC.h===h&&YC.d===d)return YC.v;
+  const g=k=>(d[k]&&typeof d[k]==='object')?d[k]:{},xs=new Set(),x=g('x');
+  for(const k in x)if(typeof x[k]==='string')for(const id of x[k].split(','))if(id)xs.add(id);
+  const v={...h,pto:/^\d{4}-\d\d-\d\d$/.test(String(h.pto))?h.pto:'',dq:g('q'),db:g('b'),bq:g('bq'),pa:g('pa'),j:g('j'),no:g('no'),ls:g('ls'),sup:g('sp'),xs};
+  YC={h,d,v};return v}
+/* حركة مؤرشفة: من حركات آخر إقفال (ولو عادت من جوال لم يتزامن، بتاريخها أو بتاريخ غيّره)، أو قبل الإقفال السابق. المتأخرة من جوال آخر تُحسب */
+const yrSkip=(Y,id,d)=>Y.xs.has(id)||d.slice(0,10)<=Y.pto;
+const q0Of=id=>num((M.items[id]||{}).q0)+(M.yr?num(M.yr.dq[id]):0);
+const b0Of=id=>num((M.parties[id]||{}).b0)+(M.yr?num(M.yr.db[id]):0);
+const cash0Of=()=>num(M.set.cash0)+(M.yr?num(M.yr.dc):0);
+const bank0Of=()=>num(M.set.bank0)+(M.yr?num(M.yr.dbk):0);
+const yrDate=d=>!!(M.yr&&String(d||'').slice(0,10)<=M.yr.to);
+/* الديون غير المسددة في أول الدفتر: الرصيد السابق بلا تاريخ، وبعد الإقفال ما بقي من كل دين بتاريخه */
+function openQ(id){const b=b0Of(id),y=M.yr&&M.yr.bq[id];let q=b>0.009?[{d:'',v:b}]:[];
+  if(b>0.009&&Array.isArray(y)&&y.length&&Math.abs(y.reduce((a,x)=>a+num(x&&x[1]),0)-b)<1)q=y.map(x=>({d:String(x[0]||''),v:num(x[1])}));
+  return {q,cr:b<-0.009?-b:0}}
 function eff(t){const tot=num(t.tot),paid=num(t.paid),amt=num(t.amt);
   switch(t.k){case 'sale':case 'issue':return {dr:tot,cr:paid};
     case 'sret':case 'wret':return {dr:paid,cr:tot};
@@ -99,11 +130,13 @@ const mvOf=t=>t.tr?(t.acc==='bank'?'b2c':'c2b'):t.acc==='bank'?(t.dir==='out'?'b
 const txAmount=t=>['rcpt','pay','exp','cash'].includes(t.k)?num(t.amt):num(t.tot);
 const byDate=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.at||0)-(b.at||0);
 function calc(){
-  const st={},bal={},max={},ja={},list=[],all=[];let cash=num(M.set.cash0),bank=num(M.set.bank0),bu=!!bank;
+  const Y=M.yr,st={},bal={},max={},ja={},list=[],all=[];let cash=cash0Of(),bank=bank0Of(),bu=!!bank||!!(Y&&Y.bu);
   for(const id in M.items)st[id]=num(M.items[id].q0);
   for(const id in M.parties)bal[id]=num(M.parties[id].b0);
-  for(const id in M.jobs)ja[id]={iss:0,ret:0,paid:0,disc:0,n:0,last:''};
+  if(Y){for(const id in Y.dq)if(Y.dq[id]!=null)st[id]=(st[id]||0)+num(Y.dq[id]);for(const id in Y.db)if(Y.db[id]!=null)bal[id]=(bal[id]||0)+num(Y.db[id]);for(const k in Y.no)max[k]=num(Y.no[k])}
+  for(const id in M.jobs){const y=Y&&Y.j[id];ja[id]=y?{iss:num(y.iss),ret:num(y.ret),paid:num(y.paid),disc:num(y.disc),n:num(y.n),last:String(y.last||'')}:{iss:0,ret:0,paid:0,disc:0,n:0,last:''}}
   for(const id in M.tx){const t=M.tx[id];if(!t||!KINDS[t.k]||typeof t.d!=='string'||!t.d)continue;
+    if(Y&&yrSkip(Y,id,t.d))continue;   // في الأرشيف: أثرها في خانة الإقفال
     if((t.no||0)>(max[t.k]||0))max[t.k]=t.no;all.push(t);
     if(t.void)continue;list.push(t);const K=KINDS[t.k];if(!K)continue;
     if(K.s&&t.L)for(const l of t.L)if(l.i)st[l.i]=(st[l.i]||0)+K.s*bq(l);
@@ -125,7 +158,8 @@ function calc(){
 }
 const jobRem=id=>{const a=M.ja[id]||{iss:0,ret:0,paid:0,disc:0};return r2(a.iss-a.ret-a.paid-a.disc)};
 function pickDoc(){const base=dstr();for(let i=1;i<60;i++){const id=i===1?base:base+'.'+i;const d=S.merged['days/'+id];if(!d||JSON.stringify(d).length<180000)return id}return base+'.'+Date.now()}
-function jobMat(jid){const m={};const txs=M.list.filter(t=>t.jid===jid).sort(byDate);
+function jobMat(jid){const m={};const txs=M.list.filter(t=>t.jid===jid).sort(byDate),y=M.yr&&M.yr.j[jid];
+  for(const r of (y&&Array.isArray(y.mat)?y.mat:[]))if(r&&r.k){const it=r.i&&M.items[r.i];m[r.k]={i:r.i||null,n:it?it.n:r.n,u:it?it.u:r.u,iq:num(r.iq),iv:num(r.iv),rq:num(r.rq),rv:num(r.rv),cq:num(r.cq)}}
   for(const t of txs){if(t.k!=='issue'&&t.k!=='wret')continue;const out=t.k==='issue';
     for(const l of t.L||[]){const key=l.i||('~'+l.n);const it=l.i&&M.items[l.i];const r=m[key]||(m[key]={i:l.i,n:it?it.n:l.n,u:it?it.u:l.u,iq:0,iv:0,rq:0,rv:0,cq:0});
       if(out){r.iq+=bq(l);r.iv+=num(l.q)*num(l.p);r.cq+=num(l.q)*num(l.c)}else{r.rq+=bq(l);r.rv+=num(l.q)*num(l.p)}}}
@@ -137,13 +171,13 @@ function jobOver(jid,L,sg,excl){const rows=jobMat(jid).rows,d={};
   return rows.filter(r=>r.nq+(d[r.i||('~'+r.n)]||0)<-1e-9).map(r=>`${r.n}: ${fq(r.rq)} مرتجع`)}
 const LATE=30;let LD={M:null,v:[]};
 function lateDebts(){if(LD.M===M)return LD.v;const Q={},CR={},lim=addDays(dstr(),-LATE);
-  for(const p of M.partyList){if(p.ty==='s')continue;const b0=num(p.b0);Q[p.id]=b0>0?[{d:'',v:b0}]:[];CR[p.id]=b0<0?-b0:0}
+  for(const p of M.partyList){if(p.ty==='s')continue;const o=openQ(p.id);Q[p.id]=o.q;CR[p.id]=o.cr}
   for(const t of M.list.slice().reverse()){const q=Q[t.pid];if(!q)continue;const e=eff(t);if(e.dr>0)q.push({d:t.d.slice(0,10),v:e.dr});let c=CR[t.pid]+e.cr;
     while(c>0.009&&q.length){const x=q[0],u=Math.min(x.v,c);x.v-=u;c-=u;if(x.v<=0.009)q.shift()}CR[t.pid]=c}
   const out=[];for(const id in Q){const b=r2(M.bal[id]||0);if(b<=0.009||!Q[id].length)continue;const d=Q[id][0].d;if(!d||d<=lim)out.push({id,d,b})}
   out.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:y.b-x.b);LD={M,v:out};return out}
 const ageTxt=d=>d?`أقدم دين منذ ${Math.round((pdate(dstr())-pdate(d))/864e5)} يوماً`:'رصيد سابق';
-function stmt(id){const p=M.parties[id];let bal=num(p&&p.b0);const out=[];
+function stmt(id){let bal=b0Of(id);const out=[];
   for(const t of M.list.filter(t=>t.pid===id).sort(byDate)){const e=eff(t);if(!e.dr&&!e.cr&&!KINDS[t.k].pay)continue;bal+=e.dr-e.cr;out.push({t,dr:e.dr,cr:e.cr,bal})}
   return out}
 function agg(from,to){

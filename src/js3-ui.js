@@ -120,8 +120,8 @@ function editItem(id,preset={},cb){
     it.at=Date.now();put('cat',it.id,it);done(m);toast('تم حفظ المادة');cb&&cb(it.id)};
   if(id)$('#itdel',m).onclick=async()=>{const sq=r3(M.stock[id]||0);if(!(await ask(`حذف «${it.n}» من قائمة المواد؟ تبقى في الفواتير القديمة.${sq?` في المخزون منها ${fq(sq)} ${it.u||''} ستخرج من الجرد والتقارير.`:''}`,'حذف',true)))return;put('cat',id,{...it,del:true});done(m)};
 }
-function itemMoves(id){const it=M.items[id];let bal=num(it.q0);const rows=[];
+function itemMoves(id){const q0=q0Of(id);let bal=q0;const rows=[];
   for(const t of M.list.filter(t=>KINDS[t.k]&&KINDS[t.k].s&&t.L&&t.L.some(l=>l.i===id)).sort(byDate)){
     let q=0;for(const l of t.L)if(l.i===id)q+=KINDS[t.k].s*bq(l);bal+=q;rows.push({t,q,bal})}
-  if(!rows.length)return `<div class="empty">لا حركة بعد${num(it.q0)?` · الكمية الافتتاحية ${fq(it.q0)}`:''}</div>`;
+  if(!rows.length)return `<div class="empty">لا حركة بعد${q0?` · ${M.yr&&num(M.yr.dq[id])?'الرصيد عند إقفال السنة':'الكمية الافتتاحية'} ${fq(q0)}`:''}</div>`;
   return `<div class="scroll"><table><thead><tr><th class="hm">التاريخ</th><th>الحركة</th><th class="n">الكمية</th><th class="n">الرصيد</th></tr></thead><tbody>${rows.slice(-200).reverse().map(r=>`<tr class="click" data-act="tx" data-id="${esc(r.t.id)}"><td class="num hm">${fdate(r.t.d)}</td><td>${esc(KINDS[r.t.k].t)} #${r.t.no}${r.t.pid?' · '+esc(pname(r.t.pid)):''}${r.t.jid?' · '+esc(jname(r.t.jid)):''}<span class="so num">${fdate(r.t.d)}</span></td><td class="n ${r.q<0?'neg':'pos'}">${r.q>0?'+':''}${fq(r.q)}</td><td class="n">${fq(r.bal)}</td></tr>`).join('')}<tr><td class="hm"></td><td>الكمية الافتتاحية</td><td class="n">${fq(it.q0)}</td><td class="n">${fq(it.q0)}</td></tr></tbody></table></div>`}

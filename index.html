@@ -276,6 +276,10 @@ body.solo .sync{display:none}
 .lock-box{width:100%;max-width:340px;text-align:center}.lock-box h1{font-size:21px;margin:6px 0 4px}.lock-ic{font-size:44px;line-height:1.2}
 #lk-p{font-size:28px;text-align:center;letter-spacing:6px;min-height:56px;width:100%;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 ul.news{padding-inline-start:20px;margin:0 0 12px}ul.news li{margin:8px 0;line-height:1.6}.news-b ul.news{margin:6px 0 0}.news-b ul.news li{margin:4px 0}
+/* الأرشيف المفتوح للقراءة فقط */
+.viewbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px max(3vw,14px);padding-top:max(8px,env(safe-area-inset-top));background:#e3b23c;color:#16171a;font-weight:700;font-size:14px}
+.viewbar .btn{background:#16171a;color:#fff;border-color:#16171a;min-height:36px;padding:4px 14px;font-size:14px}
+body.viewing #nav a[data-v=sell]{display:none}
 
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest('table').querySelector('thead tr');c.dataset.l=h&&h.cells[i]?h.cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
@@ -308,7 +312,7 @@ ul.news{padding-inline-start:20px;margin:0 0 12px}ul.news li{margin:8px 0;line-h
 <div id="print"></div>
 <script>
 (()=>{'use strict';
-const BUILD="8/12 18:33";
+const BUILD="8/12 22:11";
 /* ---------- أدوات عامة ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -411,6 +415,10 @@ const OUTK='kh:out',DEADK='kh:dead',DRAFTK='kh:draft',LOCALK='kh:local';
 const S={mode:'loading',db:null,remote:{},merged:{},out:[],dead:[],busy:false,retry:0,err:'',loaded:new Set(),fresh:new Set(),unsub:{},slow:false};
 const pathOf=(col,key,docId)=>col==='days'?'days/'+docId:col==='meta'?'meta/settings':`${col}/b${h32(String(key))%BK[col]}`;
 function applyOp(docs,op){const d={...(docs[op.path]||{})};d[op.f]={...(d[op.f]||{}),[op.k]:op.v};docs[op.path]=d}
+/* مثل applyOp لعمليات كثيرة: يُنسخ كل مستند وكل حقل مرة واحدة (إقفال السنة والمزامنة يكتبان آلاف السجلات في المستند نفسه) */
+function applyOps(docs,ops){if(ops.length<64){for(const op of ops)applyOp(docs,op);return}const seen=new Map();
+  for(const op of ops){let s=seen.get(op.path);if(!s){s={d:{...(docs[op.path]||{})},f:new Set()};seen.set(op.path,s);docs[op.path]=s.d}
+    if(!s.f.has(op.f)){s.d[op.f]={...(s.d[op.f]||{})};s.f.add(op.f)}s.d[op.f][op.k]=op.v}}
 
 const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('daftar-kahraba',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
@@ -421,12 +429,14 @@ async function saveLocal(){if(slBusy){slDirty=true;return}slBusy=true;
   try{do{slDirty=false;const st=syState();try{await IDB.setMany({remote:S.remote,[SYK]:st})}catch(e){LS.set('kh:sync',st);if(!LS.set(LOCALK,S.remote)){toast('تعذّر الحفظ على هذا الجهاز','bad');break}}}while(slDirty)}finally{slBusy=false}}
 
 /* كل كتابة = مفتاح داخل مستند مجمّع؛ الدمج بالمفتاح يمنع ضياع كتابات جهازين معاً */
-function putMany(list,sort){
-  const ops=list.map(([col,key,val,docId])=>({path:pathOf(col,key,docId),f:FLD[col],k:String(key),v:val}));
+const opOf=(col,key,val,docId)=>({path:pathOf(col,key,docId),f:FLD[col],k:String(key),v:val});
+function putMany(list,sort){return putOps(list.map(x=>opOf(...x)),sort)}
+/* الكتابة الفعلية: سجلات [المستند، الحقل، المفتاح، القيمة]؛ القيمة null تحذف السجل. الأرشيف المفتوح للقراءة فقط */
+function putOps(ops,sort){if(S.mode==='view'){toast('هذا أرشيف للقراءة فقط: اخرج منه لتسجّل','bad');return false}
   if(sort)ops.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
   if(S.mode==='cloud'){S.out.push(...ops);LS.set(OUTK,S.out);flush()}
-  else{const t=Date.now();for(const op of ops){applyOp(S.remote,op);if(SY.on)SY.out.push([op.path,op.f,op.k,op.v,t])}saveLocal();syKick()}
-  rebuild(true);
+  else{const t=Date.now();applyOps(S.remote,ops);if(SY.on)for(const op of ops)SY.out.push([op.path,op.f,op.k,op.v,t]);saveLocal();syKick()}
+  rebuild(true);return true
 }
 const put=(col,key,val,docId)=>putMany([[col,key,val,docId]]);
 
@@ -462,6 +472,7 @@ function sub(c){
 }
 function syncBadge(){const el=$('#sync');if(!el)return;let c='',t='';
   if(S.mode==='loading'){c='wait';t='جارٍ التحميل…'}
+  else if(S.mode==='view'){c='wait';t='أرشيف للقراءة فقط'}
   else if(S.mode==='local'&&SY.on){const n=SY.out.length;c=SY.err?'err':SY.busy||n?'wait':'ok';t=SY.err?(n?`غير متصل · ${n} بانتظار الإرسال`:'غير متصل'):SY.busy?(SY.prog||'جارٍ المزامنة…'):n?'جارٍ المزامنة…':'متزامن'}
   else if(S.mode==='local'){c='wait';t='على هذا الجهاز'}
   else if(S.out.length){c=S.err?'err':'wait';t=S.err?`غير متصل · ${S.out.length} بانتظار الحفظ`:'جارٍ الحفظ…'}
@@ -480,10 +491,34 @@ function doRebuild(){
     if(c==='cat')Object.assign(m.items,d.i);else if(c==='ppl')Object.assign(m.parties,d.p);
     else if(c==='jobs')Object.assign(m.jobs,d.j);else if(c==='days')Object.assign(m.tx,d.t);
     else if(p==='meta/settings')for(const k in d.s||{})if(d.s[k]!=null)m.set[k]=d.s[k]}
+  m.yr=yrFrom(docs);
   if(!String(m.set.name||'').trim()||m.set.name==='محل الكهرباء')m.set.name=DEF.name;
   if(!String(m.set.phone||'').trim())m.set.phone=DEF.phone;
   M=m;calc();afterData();olKick();
 }
+/* إقفال السنة (js7d-year.js): الرأس meta/yr {to: آخر يوم مُقفل، pto: الإقفال قبله، p: خانة الأرصدة yr/a أو yr/b، at، start: أول يوم في الدفتر،
+   n: عدد المؤرشف، dc وdbk: الصندوق والمحفظة، bu، hist، prev}. الخانة فيها أثر الحركات المؤرشفة على كل رصيد، سجلاً لكل مادة وحساب ومشروع،
+   فلا يُكتب فوق «الكمية الافتتاحية» ولا «الرصيد السابق» نفسيهما (تعديل مادة من جوال لم يتزامن بعد لا يفسد الإقفال):
+   q المخزون · b الأرصدة · bq الديون غير المسددة يوم الإقفال بتواريخها · pa [مجموع المبلغ×الأيام، المبلغ] لمدة السداد · j المشاريع · no آخر رقم لكل نوع
+   · ls آخر بيع · sp آخر مورد · x معرّفات حركات آخر إقفال (أجزاء مفصولة بفواصل) */
+let YC={h:null,d:null,v:null};
+function yrFrom(docs){const hd=docs['meta/yr'],h=hd&&hd.h&&hd.h.v;if(!h||typeof h!=='object'||!/^\d{4}-\d\d-\d\d$/.test(String(h.to)))return null;
+  const d=(/^yr\/[ab]$/.test(String(h.p))&&docs[h.p])||{};if(YC.h===h&&YC.d===d)return YC.v;
+  const g=k=>(d[k]&&typeof d[k]==='object')?d[k]:{},xs=new Set(),x=g('x');
+  for(const k in x)if(typeof x[k]==='string')for(const id of x[k].split(','))if(id)xs.add(id);
+  const v={...h,pto:/^\d{4}-\d\d-\d\d$/.test(String(h.pto))?h.pto:'',dq:g('q'),db:g('b'),bq:g('bq'),pa:g('pa'),j:g('j'),no:g('no'),ls:g('ls'),sup:g('sp'),xs};
+  YC={h,d,v};return v}
+/* حركة مؤرشفة: من حركات آخر إقفال (ولو عادت من جوال لم يتزامن، بتاريخها أو بتاريخ غيّره)، أو قبل الإقفال السابق. المتأخرة من جوال آخر تُحسب */
+const yrSkip=(Y,id,d)=>Y.xs.has(id)||d.slice(0,10)<=Y.pto;
+const q0Of=id=>num((M.items[id]||{}).q0)+(M.yr?num(M.yr.dq[id]):0);
+const b0Of=id=>num((M.parties[id]||{}).b0)+(M.yr?num(M.yr.db[id]):0);
+const cash0Of=()=>num(M.set.cash0)+(M.yr?num(M.yr.dc):0);
+const bank0Of=()=>num(M.set.bank0)+(M.yr?num(M.yr.dbk):0);
+const yrDate=d=>!!(M.yr&&String(d||'').slice(0,10)<=M.yr.to);
+/* الديون غير المسددة في أول الدفتر: الرصيد السابق بلا تاريخ، وبعد الإقفال ما بقي من كل دين بتاريخه */
+function openQ(id){const b=b0Of(id),y=M.yr&&M.yr.bq[id];let q=b>0.009?[{d:'',v:b}]:[];
+  if(b>0.009&&Array.isArray(y)&&y.length&&Math.abs(y.reduce((a,x)=>a+num(x&&x[1]),0)-b)<1)q=y.map(x=>({d:String(x[0]||''),v:num(x[1])}));
+  return {q,cr:b<-0.009?-b:0}}
 function eff(t){const tot=num(t.tot),paid=num(t.paid),amt=num(t.amt);
   switch(t.k){case 'sale':case 'issue':return {dr:tot,cr:paid};
     case 'sret':case 'wret':return {dr:paid,cr:tot};
@@ -504,11 +539,13 @@ const mvOf=t=>t.tr?(t.acc==='bank'?'b2c':'c2b'):t.acc==='bank'?(t.dir==='out'?'b
 const txAmount=t=>['rcpt','pay','exp','cash'].includes(t.k)?num(t.amt):num(t.tot);
 const byDate=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.at||0)-(b.at||0);
 function calc(){
-  const st={},bal={},max={},ja={},list=[],all=[];let cash=num(M.set.cash0),bank=num(M.set.bank0),bu=!!bank;
+  const Y=M.yr,st={},bal={},max={},ja={},list=[],all=[];let cash=cash0Of(),bank=bank0Of(),bu=!!bank||!!(Y&&Y.bu);
   for(const id in M.items)st[id]=num(M.items[id].q0);
   for(const id in M.parties)bal[id]=num(M.parties[id].b0);
-  for(const id in M.jobs)ja[id]={iss:0,ret:0,paid:0,disc:0,n:0,last:''};
+  if(Y){for(const id in Y.dq)if(Y.dq[id]!=null)st[id]=(st[id]||0)+num(Y.dq[id]);for(const id in Y.db)if(Y.db[id]!=null)bal[id]=(bal[id]||0)+num(Y.db[id]);for(const k in Y.no)max[k]=num(Y.no[k])}
+  for(const id in M.jobs){const y=Y&&Y.j[id];ja[id]=y?{iss:num(y.iss),ret:num(y.ret),paid:num(y.paid),disc:num(y.disc),n:num(y.n),last:String(y.last||'')}:{iss:0,ret:0,paid:0,disc:0,n:0,last:''}}
   for(const id in M.tx){const t=M.tx[id];if(!t||!KINDS[t.k]||typeof t.d!=='string'||!t.d)continue;
+    if(Y&&yrSkip(Y,id,t.d))continue;   // في الأرشيف: أثرها في خانة الإقفال
     if((t.no||0)>(max[t.k]||0))max[t.k]=t.no;all.push(t);
     if(t.void)continue;list.push(t);const K=KINDS[t.k];if(!K)continue;
     if(K.s&&t.L)for(const l of t.L)if(l.i)st[l.i]=(st[l.i]||0)+K.s*bq(l);
@@ -530,7 +567,8 @@ function calc(){
 }
 const jobRem=id=>{const a=M.ja[id]||{iss:0,ret:0,paid:0,disc:0};return r2(a.iss-a.ret-a.paid-a.disc)};
 function pickDoc(){const base=dstr();for(let i=1;i<60;i++){const id=i===1?base:base+'.'+i;const d=S.merged['days/'+id];if(!d||JSON.stringify(d).length<180000)return id}return base+'.'+Date.now()}
-function jobMat(jid){const m={};const txs=M.list.filter(t=>t.jid===jid).sort(byDate);
+function jobMat(jid){const m={};const txs=M.list.filter(t=>t.jid===jid).sort(byDate),y=M.yr&&M.yr.j[jid];
+  for(const r of (y&&Array.isArray(y.mat)?y.mat:[]))if(r&&r.k){const it=r.i&&M.items[r.i];m[r.k]={i:r.i||null,n:it?it.n:r.n,u:it?it.u:r.u,iq:num(r.iq),iv:num(r.iv),rq:num(r.rq),rv:num(r.rv),cq:num(r.cq)}}
   for(const t of txs){if(t.k!=='issue'&&t.k!=='wret')continue;const out=t.k==='issue';
     for(const l of t.L||[]){const key=l.i||('~'+l.n);const it=l.i&&M.items[l.i];const r=m[key]||(m[key]={i:l.i,n:it?it.n:l.n,u:it?it.u:l.u,iq:0,iv:0,rq:0,rv:0,cq:0});
       if(out){r.iq+=bq(l);r.iv+=num(l.q)*num(l.p);r.cq+=num(l.q)*num(l.c)}else{r.rq+=bq(l);r.rv+=num(l.q)*num(l.p)}}}
@@ -542,13 +580,13 @@ function jobOver(jid,L,sg,excl){const rows=jobMat(jid).rows,d={};
   return rows.filter(r=>r.nq+(d[r.i||('~'+r.n)]||0)<-1e-9).map(r=>`${r.n}: ${fq(r.rq)} مرتجع`)}
 const LATE=30;let LD={M:null,v:[]};
 function lateDebts(){if(LD.M===M)return LD.v;const Q={},CR={},lim=addDays(dstr(),-LATE);
-  for(const p of M.partyList){if(p.ty==='s')continue;const b0=num(p.b0);Q[p.id]=b0>0?[{d:'',v:b0}]:[];CR[p.id]=b0<0?-b0:0}
+  for(const p of M.partyList){if(p.ty==='s')continue;const o=openQ(p.id);Q[p.id]=o.q;CR[p.id]=o.cr}
   for(const t of M.list.slice().reverse()){const q=Q[t.pid];if(!q)continue;const e=eff(t);if(e.dr>0)q.push({d:t.d.slice(0,10),v:e.dr});let c=CR[t.pid]+e.cr;
     while(c>0.009&&q.length){const x=q[0],u=Math.min(x.v,c);x.v-=u;c-=u;if(x.v<=0.009)q.shift()}CR[t.pid]=c}
   const out=[];for(const id in Q){const b=r2(M.bal[id]||0);if(b<=0.009||!Q[id].length)continue;const d=Q[id][0].d;if(!d||d<=lim)out.push({id,d,b})}
   out.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:y.b-x.b);LD={M,v:out};return out}
 const ageTxt=d=>d?`أقدم دين منذ ${Math.round((pdate(dstr())-pdate(d))/864e5)} يوماً`:'رصيد سابق';
-function stmt(id){const p=M.parties[id];let bal=num(p&&p.b0);const out=[];
+function stmt(id){let bal=b0Of(id);const out=[];
   for(const t of M.list.filter(t=>t.pid===id).sort(byDate)){const e=eff(t);if(!e.dr&&!e.cr&&!KINDS[t.k].pay)continue;bal+=e.dr-e.cr;out.push({t,dr:e.dr,cr:e.cr,bal})}
   return out}
 function agg(from,to){
@@ -695,10 +733,10 @@ function editItem(id,preset={},cb){
     it.at=Date.now();put('cat',it.id,it);done(m);toast('تم حفظ المادة');cb&&cb(it.id)};
   if(id)$('#itdel',m).onclick=async()=>{const sq=r3(M.stock[id]||0);if(!(await ask(`حذف «${it.n}» من قائمة المواد؟ تبقى في الفواتير القديمة.${sq?` في المخزون منها ${fq(sq)} ${it.u||''} ستخرج من الجرد والتقارير.`:''}`,'حذف',true)))return;put('cat',id,{...it,del:true});done(m)};
 }
-function itemMoves(id){const it=M.items[id];let bal=num(it.q0);const rows=[];
+function itemMoves(id){const q0=q0Of(id);let bal=q0;const rows=[];
   for(const t of M.list.filter(t=>KINDS[t.k]&&KINDS[t.k].s&&t.L&&t.L.some(l=>l.i===id)).sort(byDate)){
     let q=0;for(const l of t.L)if(l.i===id)q+=KINDS[t.k].s*bq(l);bal+=q;rows.push({t,q,bal})}
-  if(!rows.length)return `<div class="empty">لا حركة بعد${num(it.q0)?` · الكمية الافتتاحية ${fq(it.q0)}`:''}</div>`;
+  if(!rows.length)return `<div class="empty">لا حركة بعد${q0?` · ${M.yr&&num(M.yr.dq[id])?'الرصيد عند إقفال السنة':'الكمية الافتتاحية'} ${fq(q0)}`:''}</div>`;
   return `<div class="scroll"><table><thead><tr><th class="hm">التاريخ</th><th>الحركة</th><th class="n">الكمية</th><th class="n">الرصيد</th></tr></thead><tbody>${rows.slice(-200).reverse().map(r=>`<tr class="click" data-act="tx" data-id="${esc(r.t.id)}"><td class="num hm">${fdate(r.t.d)}</td><td>${esc(KINDS[r.t.k].t)} #${r.t.no}${r.t.pid?' · '+esc(pname(r.t.pid)):''}${r.t.jid?' · '+esc(jname(r.t.jid)):''}<span class="so num">${fdate(r.t.d)}</span></td><td class="n ${r.q<0?'neg':'pos'}">${r.q>0?'+':''}${fq(r.q)}</td><td class="n">${fq(r.bal)}</td></tr>`).join('')}<tr><td class="hm"></td><td>الكمية الافتتاحية</td><td class="n">${fq(it.q0)}</td><td class="n">${fq(it.q0)}</td></tr></tbody></table></div>`}
 
 /* ---------- الشاشات ---------- */
@@ -714,7 +752,7 @@ function barsHtml(from,to,days){const n=Math.round((pdate(to)-pdate(from))/864e5
   const td=dstr();return `<div class="bars" role="img" aria-label="المبيعات اليومية">${ds.map(([d,v])=>`<div class="${d===td?'td':''}" title="${fdate(d)}: ${fmt(v)}"><i>${v&&n<=16?short(v):''}</i><span style="height:${mx?Math.max(1,v/mx*100):0}%"></span><em>${n<=16||+d.slice(8)%5===1?+d.slice(8):''}</em></div>`).join('')}</div>`}
 const hbars=(rows,fmtv=fmt)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(([l,v])=>`<div class="hbar"><span>${esc(l)}</span><span class="b"><i style="width:${Math.max(0,v)/mx*100}%"></i></span><b class="num">${fmtv(v)}</b></div>`).join('')};
 const navIcon=v=>{const s=$(`#nav a[data-v="${v}"] svg`);return s?s.outerHTML:''};
-function banner(){let h=ui.view==='home'?newsBox():'';
+function banner(){if(S.mode==='view')return '';let h=ui.view==='home'?newsBox():'';
   if(S.mode==='local'&&!SY.on)h+=SY.ok?`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. <a href="#settings">شغّل المزامنة</a> لتُحفظ على السيرفر مشفّرة وتعمل من أكثر من جوال.</div>`:`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
   if(SY.on&&SY.err&&SY.err!=='net'&&SY.err!=='rate')h+=`<div class="banner bad">المزامنة متوقفة: ${esc(syErrTxt(SY.err))}.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
@@ -729,7 +767,7 @@ V.home=()=>{const td=dstr(),a=agg(td,td);
   const debt=M.partyList.filter(p=>p.ty!=='s').reduce((s,p)=>s+Math.max(0,M.bal[p.id]||0),0);
   const low=lowItems(),open=M.jobList.filter(j=>j.st!=='closed').sort((x,y)=>jobRem(y.id)-jobRem(x.id));
   const fresh=!M.itemList.length&&!M.list.length,late=lateDebts();
-  return `${banner()}${late.length?`<div class="banner">${late.length===1?'حساب واحد عليه':late.length+' حسابات عليها'} دين أقدم من ${LATE} يوماً (المجموع ${fmt(late.reduce((s,x)=>s+x.b,0))}). <button type="button" class="lnk" data-act="lateList">عرض وتذكير</button></div>`:''}
+  return `${banner()}${late.length&&S.mode!=='view'?`<div class="banner">${late.length===1?'حساب واحد عليه':late.length+' حسابات عليها'} دين أقدم من ${LATE} يوماً (المجموع ${fmt(late.reduce((s,x)=>s+x.b,0))}). <button type="button" class="lnk" data-act="lateList">عرض وتذكير</button></div>`:''}
   <section class="hero">
    <div class="hero-top"><div><small>${new Date().getHours()<12?'صباح الخير':'مساء الخير'}</small><h1>${esc(M.set.name||DEF.name)}</h1></div><span class="hero-date">${DAYS[new Date().getDay()]}<b class="num">${fdate(td)}</b></span></div>
    <div class="hero-main"><small>مبيعات اليوم · ${esc(cur())}</small><b class="num">${fmt(a.rev)}</b><span>${a.cnt} فاتورة${a.ret?` · مرتجع ${fmt(a.ret)}`:''}</span></div>
@@ -826,9 +864,9 @@ function partyRows(){const f=ui.f.people,q=norm(f.q);
   return `<div class="list">${a.slice(0,400).map(p=>{const oj=p.ty==='w'?M.jobList.filter(j=>j.pid===p.id&&j.st!=='closed').length:0;
     return `<button type="button" class="li" data-act="party" data-id="${esc(p.id)}"><span class="t"><b>${esc(p.n)}</b><small>${p.ph?`<span class="num">${esc(p.ph)}</span>`:'—'}${oj?` · ${oj} مشروع مفتوح`:''}</small></span><span class="v">${balTag(p.id)}</span></button>`}).join('')}</div>`}
 const stmtLabel=t=>`${KINDS[t.k].t} #${t.no}${t.jid?' — '+jname(t.jid):''}${t.pm==='disc'?' (خصم)':''}${t.note?' — '+t.note:''}`;
-function stmtTable(id){const p=M.parties[id],rows=stmt(id),b0=num(p.b0);
+function stmtTable(id){const rows=stmt(id),b0=b0Of(id),b0t=M.yr&&num(M.yr.db[id])?'الرصيد حتى '+fdate(M.yr.to):'رصيد سابق';
   if(!rows.length&&!b0)return '<div class="empty">لا حركات بعد</div>';
-  return `<div class="scroll"><table><thead><tr><th class="hm">التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${rows.slice(-300).reverse().map(r=>`<tr class="click" data-act="tx" data-id="${esc(r.t.id)}"><td class="num hm">${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}<span class="so num">${fdate(r.t.d)}</span></td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}${b0?`<tr><td class="hm"></td><td>رصيد سابق</td><td class="n">${b0>0?fmt(b0):''}</td><td class="n">${b0<0?fmt(-b0):''}</td><td class="n">${balTxt(b0)}</td></tr>`:''}</tbody></table></div>`}
+  return `<div class="scroll"><table><thead><tr><th class="hm">التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${rows.slice(-300).reverse().map(r=>`<tr class="click" data-act="tx" data-id="${esc(r.t.id)}"><td class="num hm">${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}<span class="so num">${fdate(r.t.d)}</span></td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}${b0?`<tr><td class="hm"></td><td>${b0t}</td><td class="n">${b0>0?fmt(b0):''}</td><td class="n">${b0<0?fmt(-b0):''}</td><td class="n">${balTxt(b0)}</td></tr>`:''}</tbody></table></div>`}
 function partyView(id){const p=M.parties[id],b=r2(M.bal[id]||0),jobs=p.ty==='w'?M.jobList.filter(j=>j.pid===id):[];const sid=esc(id);
   return `<div class="ed-head"><button type="button" class="btn" data-act="partyBack">→ الحسابات</button><h1>${esc(p.n)}</h1><span class="tag">${PT[p.ty]}</span></div>
   <p class="mute" style="margin-top:0">${[p.ph?`<span class="num">${esc(p.ph)}</span>`:'',esc(p.addr||''),p.ty!=='s'?'السعر: '+LV[p.lv||(p.ty==='w'?'j':'r')]:'',esc(p.note||'')].filter(Boolean).join(' · ')}</p>
@@ -862,7 +900,7 @@ V.cash=()=>{const f=ui.f.cash||(ui.f.cash={d:dstr()});const d=f.d;
   const txs=M.list.filter(t=>t.d.slice(0,10)===d&&cashOf(t)!==0);let inn=0,out=0;const by={};
   for(const t of txs){const c=cashOf(t);if(c>0)inn+=c;else out-=c;const k=t.k==='exp'?'مصروف: '+(t.ec||'أخرى'):t.k==='cash'?MV[mvOf(t)][0]:KINDS[t.k].t;by[k]=(by[k]||0)+c}
   const btx=M.list.filter(t=>t.d.slice(0,10)===d&&bankOf(t)!==0);let bin=0,bout=0;for(const t of btx){const c=bankOf(t);if(c>0)bin+=c;else bout-=c}
-  const end=num(M.set.cash0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0),open=end-inn+out;
+  const end=cash0Of()+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0),open=end-inn+out;
   return `${banner()}<div class="head"><h1>الصندوق</h1><input type="date" data-in="cd" value="${d}" style="max-width:180px" aria-label="اليوم"></div>
   <div class="kpis"><div class="kpi hi"><small>في الصندوق الآن</small><b class="num">${fmt(M.cash)}</b></div>${M.bankUsed?`<div class="kpi hi"><small>في المحفظة الآن</small><b class="num">${fmt(M.bank)}</b></div>`:''}<div class="kpi"><small>رصيد بداية اليوم</small><b class="num">${fmt(open)}</b></div><div class="kpi"><small>داخل</small><b class="num pos">${fmt(inn)}</b></div><div class="kpi"><small>خارج</small><b class="num neg">${fmt(out)}</b></div><div class="kpi"><small>رصيد نهاية اليوم</small><b class="num">${fmt(end)}</b></div></div>
   <div class="quick"><button type="button" class="btn pri" data-act="vch" data-k="exp">مصروف</button><button type="button" class="btn" data-act="vch" data-k="rcpt">قبض من حساب</button><button type="button" class="btn" data-act="vch" data-k="pay">دفع لحساب</button><button type="button" class="btn" data-act="vch" data-k="cash" data-dir="in">إيداع في الصندوق</button><button type="button" class="btn" data-act="vch" data-k="cash" data-dir="out">سحب من الصندوق</button><button type="button" class="btn" data-act="vch" data-k="cash" data-mv="bin">حركة المحفظة</button><button type="button" class="btn" data-act="vch" data-k="cash" data-mv="c2b">تحويل صندوق ⇄ محفظة</button><button type="button" class="btn" data-act="dayShare" data-d="${d}">تقرير إقفال اليوم</button></div>
@@ -888,15 +926,16 @@ V.reports=()=>{const f=ui.f.rep||(ui.f.rep={p:'month',from:dstr(),to:dstr()});co
   ${f.p==='custom'?`<input type="date" data-in="rfrom" value="${f.from}" style="max-width:170px" aria-label="من"><input type="date" data-in="rto" value="${f.to}" style="max-width:170px" aria-label="إلى">`:''}</div>`;
   return `<div class="head"><h1>التقارير</h1>${tab==='sum'?'<button type="button" class="btn" data-act="repShare">مشاركة الملخص</button>':''}</div>
   <div class="seg rtabs" style="margin-bottom:10px">${seg('rpt',REP_TABS,tab)}</div>${per}
+  ${M.yr&&tab!=='reo'&&from<=M.yr.to?`<div class="banner">حركات ${esc(fdate(M.yr.to))} وما قبله في أرشيف ${esc(yrName(M.yr.to))}${S.mode==='local'?': افتحه من «الإعدادات» لتقارير تلك الفترة':''}.</div>`:''}
   ${tab==='items'?repItems(from,to,f):tab==='acc'?repAcc(from,to,f):tab==='reo'?repReo(f):repSum(from,to,f)}`};
 /* الملخص: الأرقام الرئيسية مع المقارنة بالفترة السابقة (prevRange في js4b-rep.js) */
-function repSum(from,to,f){const a=agg(from,to),[pf,pt]=prevRange(f.p,from,to),b=agg(pf,pt);
+function repSum(from,to,f){const a=agg(from,to),[pf,pt]=prevRange(f.p,from,to),pa=!!(M.yr&&pf<=M.yr.to),b=pa?agg('9','9'):agg(pf,pt);   // الفترة السابقة في الأرشيف: بلا مقارنة
   const cs=Object.entries(a.cat).sort((x,y)=>y[1].v-x[1].v),its=Object.values(a.item).sort((x,y)=>y.v-x.v).slice(0,20),ex=Object.entries(a.expc).sort((x,y)=>y[1]-x[1]);
   const debt=M.partyList.filter(p=>(M.bal[p.id]||0)>0.009).sort((x,y)=>M.bal[y.id]-M.bal[x.id]).slice(0,10);
   const cred=M.partyList.filter(p=>(M.bal[p.id]||0)<-0.009).sort((x,y)=>M.bal[x.id]-M.bal[y.id]).slice(0,10);
   let sv=0,sr=0;for(const it of M.itemList){const s=Math.max(0,M.stock[it.id]||0);sv+=s*costOf(it);sr+=s*priceOf(it,'r')}
   const pli=p=>`<button type="button" class="li" data-act="party" data-id="${esc(p.id)}"><span class="t"><b>${esc(p.n)}</b><small>${PT[p.ty]}</small></span><span class="v">${balTag(p.id)}</span></button>`;
-  return `<p class="mute" style="margin-top:0">من ${fdate(from)} إلى ${fdate(to)} · المقارنة مع ${fdate(pf)}${pf!==pt?' – '+fdate(pt):''}</p>
+  return `<p class="mute" style="margin-top:0">من ${fdate(from)} إلى ${fdate(to)}${pa?'':` · المقارنة مع ${fdate(pf)}${pf!==pt?' – '+fdate(pt):''}`}</p>
   <div class="kpis"><div class="kpi hi"><small>صافي المبيعات</small><b class="num">${sgn(a.rev)}</b><small>${a.cnt} فاتورة وصرف${cmpTag(a.rev,b.rev)}</small></div>
    <div class="kpi"><small>كلفة البضاعة المباعة</small><b class="num">${fmt(a.cogs)}</b></div>
    <div class="kpi"><small>الربح الإجمالي</small><b class="num ${a.gp<0?'neg':'pos'}">${sgn(a.gp)}</b><small>هامش ${a.rev?Math.round(a.gp/a.rev*100):0}%${cmpTag(a.gp,b.gp)}</small></div>
@@ -942,9 +981,9 @@ function edFromTx(t){const ed=newEd(t.k,{pid:t.pid});
   if(KINDS[t.k].pay&&!KINDS[t.k].job&&num(t.paid)>=num(t.tot)-0.009)ed.paid=null;
   return ed}
 let dT=0;
-function saveDraft(){clearTimeout(dT);dT=setTimeout(()=>{if(ui.ed&&ui.ed.L.length)LS.set(DRAFTK,ui.ed);else LS.del(DRAFTK)},400)}
-function clearDraft(){clearTimeout(dT);LS.del(DRAFTK)}
-async function openEd(k,o={}){
+function saveDraft(){clearTimeout(dT);if(S.vk)return;dT=setTimeout(()=>{if(ui.ed&&ui.ed.L.length)LS.set(DRAFTK,ui.ed);else LS.del(DRAFTK)},400)}
+function clearDraft(){clearTimeout(dT);if(!S.vk)LS.del(DRAFTK)}
+async function openEd(k,o={}){if(S.vk)return toast('هذا أرشيف للقراءة فقط','bad');
   if(ui.ed&&ui.ed.L.length&&!(await ask(`لديك ${KINDS[ui.ed.k].t} غير محفوظة. تجاهلها وفتح جديدة؟`,'فتح جديدة',true)))return;
   ui.back={view:ui.view==='sell'?((ui.back&&ui.back.view)||'home'):ui.view,job:ui.job,party:ui.party};
   ui.ed=o.ed||newEd(k,o);saveDraft();go('sell',true);
@@ -1038,7 +1077,7 @@ function edView(){const ed=ui.ed,K=KINDS[ed.k],no=ed.no||((M.max[ed.k]||0)+1),j=
    <div class="fld" style="margin-top:12px"><label for="ed-note">ملاحظة</label><input id="ed-note" data-in="note" value="${esc(ed.note)}" placeholder="اختياري" autocomplete="off"></div></div></div>
   <div class="ed-bar"><div class="t"><small>${ed.k==='adj'?'مواد فيها فرق':'الصافي'}</small><b id="bar-tot" class="num">${ed.k==='adj'?ed.L.filter(l=>Math.abs(num(l.q))>1e-9).length:fmt(c.tot)}</b></div><button type="button" class="btn pri" data-act="edSave">حفظ</button></div>`}
 function setLv(v){const ed=ui.ed;ed.lv=v;for(const l of ed.L)if(l.i&&!l.man&&M.items[l.i])l.p=(num(l.f)||1)>1?priceOf2(M.items[l.i],v):priceOf(M.items[l.i],v);render()}
-async function edSave(){const ed=ui.ed,K=KINDS[ed.k];
+async function edSave(){const ed=ui.ed,K=KINDS[ed.k];if(yrDate(ed.d||tstr()))return toast(yrMsg(),'bad');
   const L=ed.L.filter(l=>ed.k==='adj'?Math.abs(num(l.q))>1e-9:num(l.q)>0);
   if(!L.length)return toast(ed.k==='adj'?'لا فروقات للحفظ':ed.k==='wret'?'اكتب كمية مرتجعة لمادة واحدة على الأقل':'أضف مادة واحدة على الأقل','bad');
   if(L.some(l=>!l.i&&!String(l.n||'').trim()))return toast('اكتب وصف الخدمة','bad');
@@ -1126,16 +1165,16 @@ function jobShare(id){const j=M.jobs[id],a=M.ja[id],w=M.parties[j.pid],rem=jobRe
   <table><thead><tr><th>المادة</th><th class="n">مصروف</th><th class="n">مرتجع</th><th class="n">صافي</th><th class="n">السعر</th><th class="n">القيمة</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${fq(r.iq)}</td><td class="n">${r.rq?fq(r.rq):''}</td><td class="n">${fq(r.nq)}</td><td class="n">${fmt(r.p)}</td><td class="n">${fmt(r.nv)}</td></tr>`).join('')}</tbody></table>
   <table class="t"><tr><td>قيمة المواد الصافية</td><td class="n">${fmt(a.iss-a.ret)}</td></tr><tr><td>المدفوع</td><td class="n">${fmt(a.paid)}</td></tr>${a.disc?`<tr><td>الخصم</td><td class="n">${fmt(a.disc)}</td></tr>`:''}<tr class="big"><td>${rem>=0?'الباقي':'له'}</td><td class="n">${fmt(Math.abs(rem))} ${esc(cur())}</td></tr></table><hr><div class="c m">${esc(M.set.foot||'')}</div>`;
   share('كشف المشروع',`كشف-${j.n}`,o.join('\n'),inner,[['للورشة',w&&w.ph],['لصاحب المشروع',j.ph]])}
-function stmtShare(id){const p=M.parties[id],rows=stmt(id),b=M.bal[id]||0;
+function stmtShare(id){const p=M.parties[id],rows=stmt(id),b=M.bal[id]||0,b0=b0Of(id),b0t=M.yr&&num(M.yr.db[id])?'الرصيد حتى '+fdate(M.yr.to):'رصيد سابق';
   const o=[`*${M.set.name||DEF.name}*`,`كشف حساب: ${p.n}`,`حتى ${fdate(dstr())}`,'—————'];
   for(const r of rows.slice(-15))o.push(`${fdate(r.t.d)} ${stmtLabel(r.t)}: ${r.dr?'عليه '+fmt(r.dr):''}${r.dr&&r.cr?' / ':''}${r.cr?'له '+fmt(r.cr):''}`);
   o.push('—————',`*الرصيد: ${balTxt(b)} ${cur()}*`);if(b>0.009&&p.ty!=='s')o.push('نرجو التكرم بتسديد المبلغ، مع الشكر.');
-  const inner=`${shopHead()}<div class="c"><b>كشف حساب</b></div><div class="m">الاسم: ${esc(p.n)} · حتى ${fdate(dstr())}</div><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${num(p.b0)?`<tr><td></td><td>رصيد سابق</td><td class="n">${num(p.b0)>0?fmt(p.b0):''}</td><td class="n">${num(p.b0)<0?fmt(-num(p.b0)):''}</td><td class="n">${balTxt(p.b0)}</td></tr>`:''}${rows.map(r=>`<tr><td>${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}</td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}</tbody></table><table class="t"><tr class="big"><td>الرصيد</td><td class="n">${balTxt(b)} ${esc(cur())}</td></tr></table>`;
+  const inner=`${shopHead()}<div class="c"><b>كشف حساب</b></div><div class="m">الاسم: ${esc(p.n)} · حتى ${fdate(dstr())}</div><table><thead><tr><th>التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${b0?`<tr><td></td><td>${b0t}</td><td class="n">${b0>0?fmt(b0):''}</td><td class="n">${b0<0?fmt(-b0):''}</td><td class="n">${balTxt(b0)}</td></tr>`:''}${rows.map(r=>`<tr><td>${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}</td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}</tbody></table><table class="t"><tr class="big"><td>الرصيد</td><td class="n">${balTxt(b)} ${esc(cur())}</td></tr></table>`;
   share('كشف حساب',`كشف-حساب-${p.n}`,o.join('\n'),inner,[['',p.ph]])}
 function dayShare(d){const a=agg(d,d);const txs=M.list.filter(t=>t.d.slice(0,10)===d);let inn=0,out=0;for(const t of txs){const c=cashOf(t);if(c>0)inn+=c;else out-=c}
-  const end=num(M.set.cash0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0);
+  const end=cash0Of()+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0);
   const o=[`*${M.set.name||DEF.name}*`,`تقرير إقفال ${DAYS[pdate(d).getDay()]} ${fdate(d)}`,'—————',`المبيعات: ${fmt(a.rev)} (${a.cnt} فاتورة)`,`المرتجعات: ${fmt(a.ret)}`,`الربح الإجمالي: ${fmt(a.gp)}`,`المصاريف: ${fmt(a.exp)}`,'—— الصندوق ——',`رصيد البداية: ${fmt(end-inn+out)}`,`داخل: ${fmt(inn)}`,`خارج: ${fmt(out)}`,`*رصيد النهاية: ${fmt(end)} ${cur()}*`];
-  if(M.bankUsed){let bi=0,bo=0;for(const t of txs){const c=bankOf(t);if(c>0)bi+=c;else bo-=c}const be=num(M.set.bank0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+bankOf(t),0);
+  if(M.bankUsed){let bi=0,bo=0;for(const t of txs){const c=bankOf(t);if(c>0)bi+=c;else bo-=c}const be=bank0Of()+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+bankOf(t),0);
     o.push('—— المحفظة ——',`داخل: ${fmt(bi)}`,`خارج: ${fmt(bo)}`,`*رصيد المحفظة: ${fmt(be)} ${cur()}*`)}
   share('تقرير إقفال اليوم',`إقفال-${d}`,o.join('\n'),`${shopHead()}<pre style="font:inherit;white-space:pre-wrap">${esc(o.slice(1).join('\n').replace(/\*/g,''))}</pre>`)}
 function repShare(){const f=ui.f.rep||{p:'month'};const [from,to]=range(f),a=agg(from,to);
@@ -1173,12 +1212,14 @@ function voucher(k,o={},editId){const old=editId&&M.tx[editId];const K=KINDS[k];
     if((k==='rcpt'||k==='pay')&&!v.pid)return toast('اختر الحساب','bad');
     const t={id:old?old.id:uid(),k,no:old?old.no:(M.max[k]||0)+1,d:(E.d.value||tstr()).replace('T',' ').slice(0,16),doc:old?old.doc:pickDoc(),
       pid:v.pid||null,jid:(E.jid&&E.jid.value)||null,amt,pm:E.pm?E.pm.value:'cash',ec:E.ec?E.ec.value:null,dir:E.mv?MV[E.mv.value][2]:null,acc:E.mv&&MV[E.mv.value][1]==='bank'?'bank':null,tr:E.mv&&MV[E.mv.value][3]?1:null,note:E.note.value.trim(),void:false,at:old?old.at:Date.now(),ed:old?Date.now():null};
+    if(yrDate(t.d))return toast(yrMsg(),'bad');
     put('days',t.id,t,t.doc);done(m);toast('تم الحفظ');showTx(t.id)};
 }
 
 /* ---------- الإعدادات والنسخ الاحتياطي وأدوات المواد ---------- */
 V.settings=()=>{const s=M.set,v=x=>esc(x??'');
-  ui.after=async()=>{syPanel();aiPanel();pinPanel();btPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
+  if(S.mode==='view')return `<div class="head"><h1>الإعدادات</h1></div><section class="card"><h2>أرشيف للقراءة فقط</h2><p style="margin-top:0">تتصفح الآن أرشيف ${esc(S.arch&&S.arch.to?yrName(S.arch.to):'')}: كل الفواتير والكشوف والتقارير كما كانت يوم الإقفال، ولا يُسجَّل فيه شيء.</p><div class="row"><button type="button" class="btn pri" data-act="viewExit">خروج من الأرشيف</button></div></section>`;
+  ui.after=async()=>{syPanel();yrPanel();aiPanel();pinPanel();btPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
     try{const st=await d.install.state();if(st==='available'){box.hidden=false;box.innerHTML='<h2>برنامج على الكمبيوتر</h2><p class="mute">ثبّته كبرنامج مستقل بنافذته وأيقونته على كمبيوتر المحل.</p><button type="button" class="btn pri" data-act="deskInstall">تثبيت على الكمبيوتر</button>'}}catch(e){}};
   return `${banner()}<div class="head"><h1>الإعدادات</h1></div>
   <section class="card" style="margin-bottom:16px"><h2>حفظ البيانات</h2><p style="margin-bottom:0">${S.mode==='cloud'?'البيانات محفوظة في السحابة على حسابك في Claude، وتظهر على كل أجهزتك.':SY.on?'البيانات على هذا الجوال، ومتزامنة مع أجهزة المحل الأخرى عبر السيرفر (مشفّرة).':'البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية بانتظام.'}${S.out.length?` · ${S.out.length} عملية بانتظار الإرسال.`:''}</p>
@@ -1205,6 +1246,7 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   </div><div class="row end" style="margin-top:12px"><button class="btn pri">حفظ الإعدادات</button></div></form>
   <section class="card sec"><h2>النسخ الاحتياطي والنقل</h2><p class="mute" style="margin-top:0">أرسل نسخة من كل البيانات (المواد والحسابات والمشاريع والفواتير) إلى نفسك على واتساب أو إلى Google Drive، فتبقى لو ضاع الجوال. الاستيراد يدمج النسخة مع الموجود ولا يحذف شيئاً.</p>
    <div class="row"><button type="button" class="btn pri" data-act="backupShare">إرسال نسخة احتياطية (واتساب / Drive)</button><button type="button" class="btn" data-act="backup">تنزيل نسخة احتياطية</button><button type="button" class="btn" data-act="backupCopy">نسخ البيانات</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">استيراد نسخة<input type="file" id="restore" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="btn" data-act="exportItems">تصدير المواد (CSV)</button></div></section>
+  <section class="card sec" id="yr" hidden></section>
   <section class="card sec" id="lk" hidden></section>
   <section class="card sec" id="bt" hidden></section>
   <section class="card sec" id="ai" hidden></section>
@@ -1216,16 +1258,23 @@ function saveSettings(form){const E=form.elements,ops=[],s=M.set;
     cats:arrOf(E.cats.value),units:arrOf(E.units.value),expc:arrOf(E.expc.value)};
   for(const k in val)if(JSON.stringify(val[k])!==JSON.stringify(s[k]))ops.push(['meta',k,val[k]]);
   if(!ops.length)return toast('لا تغييرات');putMany(ops);toast('تم حفظ الإعدادات')}
-function backupData(){return JSON.stringify({app:'daftar-kahraba',v:1,at:tstr(),set:M.set,items:Object.values(M.items),parties:Object.values(M.parties),jobs:Object.values(M.jobs),tx:Object.values(M.tx)})}
-async function restore(file){let d;try{d=JSON.parse(await file.text())}catch(e){return toast('الملف غير صالح','bad')}
+/* النسخة: كل ما في الدفتر بلا المحذوف وبلا الحركات المؤرشفة، وإقفال السنة (الرأس وخانته) إن وُجد. extra: {arch} للأرشيف */
+function backupData(extra){return JSON.stringify({app:'daftar-kahraba',v:1,at:tstr(),set:M.set,items:Object.values(M.items).filter(Boolean),parties:Object.values(M.parties).filter(Boolean),jobs:Object.values(M.jobs).filter(Boolean),tx:Object.entries(M.tx).filter(([id,t])=>t&&!(M.yr&&typeof t.d==='string'&&yrSkip(M.yr,id,t.d))).map(x=>x[1]),yr:yrBk(),...(extra||{})})}
+async function restore(file){let d,text='';try{text=await file.text();d=JSON.parse(text)}catch(e){return toast('الملف غير صالح','bad')}
   if(!d||d.app!=='daftar-kahraba')return toast('هذا ليس ملف نسخة من البرنامج','bad');
-  const A=x=>Array.isArray(x)?x.filter(o=>o&&o.id):[];const it=A(d.items),pa=A(d.parties),jo=A(d.jobs),tx=A(d.tx).filter(t=>t.k&&t.d);
-  if(!(await ask(`استيراد ${it.length} مادة، ${pa.length} حساب، ${jo.length} مشروع، ${tx.length} حركة؟ يُدمج مع الموجود.`,'استيراد')))return;
+  if(d.arch){if(await ask(`هذا أرشيف ${yrName(d.arch.to)} لا نسخة احتياطية. فتحه للقراءة فقط؟`,'فتح الأرشيف'))archOpenData(d,text);return}
+  if(S.mode==='view')return toast('هذا أرشيف للقراءة فقط','bad');
+  // إقفال السنة في النسخة: يُؤخذ إن كان أحدث من إقفال هذا الجوال؛ وحركات ما قبل آخر إقفال لا تُستورد (أثرها في الأرصدة المحفوظة)
+  const y=yrBkValid(d.yr),useY=y&&(!M.yr||y.h.to>M.yr.to)?y:null,cut=useY?useY.h.to:M.yr?M.yr.to:'';
+  if((useY||M.yr)&&S.mode!=='local')return toast('هذه النسخة فيها سنة مُقفلة؛ استوردها في برنامج الجوال','bad');
+  const A=x=>Array.isArray(x)?x.filter(o=>o&&o.id):[];const it=A(d.items),pa=A(d.parties),jo=A(d.jobs),all=A(d.tx).filter(t=>t.k&&typeof t.d==='string'&&t.d),tx=cut?all.filter(t=>t.d.slice(0,10)>cut):all,skip=all.length-tx.length;
+  if(!(await ask(`استيراد ${it.length} مادة، ${pa.length} حساب، ${jo.length} مشروع، ${tx.length} حركة؟ يُدمج مع الموجود.${skip?` وتُترك ${skip} حركة من سنة مُقفلة (أثرها في الأرصدة المحفوظة).`:''}${useY?` ويُؤخذ إقفال ${yrName(useY.h.to)} من النسخة.`:''}`,'استيراد')))return;
   const ops=[];for(const x of it)ops.push(['cat',x.id,x]);for(const x of pa)ops.push(['ppl',x.id,x]);for(const x of jo)ops.push(['jobs',x.id,x]);
   for(const t of tx){if(!t.doc)t.doc=t.d.slice(0,10);ops.push(['days',t.id,t,t.doc])}
   if(d.set&&typeof d.set==='object'){for(const k in d.set)if(k in DEF)ops.push(['meta',k,d.set[k]]);
     const o=d.set.olk;if(!M.set.olk&&o&&typeof o==='object'&&o.sk&&typeof o.pk==='string')ops.push(['meta','olk',o])}   // روابط قائمة المواد المرسلة تبقى تعمل بعد الاستيراد
-  putMany(ops,true);toast('تم الاستيراد')}
+  const raw=ops.map(x=>opOf(...x)).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  putOps(useY?raw.concat(yrImportOps(useY)):raw);toast('تم الاستيراد')}
 function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function itemsCsv(){const h=['الاسم','التصنيف','الوحدة','الكلفة','سعر المفرق','سعر الجملة','سعر الورشات','المخزون','الحد الأدنى','الكود','بالدولار'];
   return '﻿'+[h,...M.itemList.map(it=>[it.n,it.c,it.u,num(it.cost),num(it.pr),num(it.pw),num(it.pj),r3(M.stock[it.id]||0),num(it.min),it.k||'',it.usd?'نعم':''])].map(r=>r.map(csvCell).join(',')).join('\r\n')}
@@ -1445,11 +1494,13 @@ async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
   try{
     if(SY.merge){const keys=new Set();let since=0;
       for(let more=true;more;){const r=await syCall('kh_pull',{p_key:SY.auth,p_since:since});
-        for(const x of r.r){keys.add(syId(x));let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}applyOp(S.remote,{path:x[0],f:x[1],k:x[2],v});changed=true}
+        const got=[];for(const x of r.r){keys.add(syId(x));let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}got.push({path:x[0],f:x[1],k:x[2],v})}if(got.length){applyOps(S.remote,got);changed=true}
         since=r.rev;more=!!r.more;if(more){SY.prog=`تنزيل البيانات (${fmt(keys.size)} سجل)`;syncBadge()}}
       SY.out=syAll(0).filter(o=>!keys.has(syId(o))).concat(SY.out);SY.since=since;SY.merge=false;saveLocal()}
     const total=SY.out.length;
-    while(SY.out.length){SY.out=syCompact(SY.out);const b=SY.out.slice(0,SY_BATCH);
+    while(SY.out.length){SY.out=syCompact(SY.out);
+      // رأس إقفال السنة (meta/yr) في دفعة وحده: ما قبله من أرصدة الإقفال يصل الأجهزة الأخرى قبله، وما بعده (حذف الحركات) بعده
+      let n=Math.min(SY_BATCH,SY.out.length);const hi=SY.out.findIndex((o,i)=>i<n&&o[0]==='meta/yr');if(hi>=0)n=hi||1;const b=SY.out.slice(0,n);
       if(total>SY_BATCH){SY.prog=`رفع البيانات ${Math.min(99,Math.round((total-SY.out.length)/total*100))}%`;syncBadge()}
       const ops=[];for(const o of b)ops.push([o[0],o[1],o[2],await syEnc(o),o[4]]);
       const r=await syCall('kh_push',{p_key:SY.auth,p_ops:ops});
@@ -1459,7 +1510,7 @@ async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
       SY.out.splice(0,b.length);saveLocal()}
     for(let more=true,got=0;more;){const r=await syCall('kh_pull',{p_key:SY.auth,p_since:SY.since});
       if(r.r.length){const pend=new Set(SY.out.map(syId));
-        for(const x of r.r){if(pend.has(syId(x)))continue;let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}applyOp(S.remote,{path:x[0],f:x[1],k:x[2],v});changed=true}
+        const ops=[];for(const x of r.r){if(pend.has(syId(x)))continue;let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}ops.push({path:x[0],f:x[1],k:x[2],v})}if(ops.length){applyOps(S.remote,ops);changed=true}
         got+=r.r.length;if(r.more){SY.prog=`تنزيل البيانات (${fmt(got)} سجل)`;syncBadge()}}
       SY.since=r.rev;more=!!r.more;saveLocal()}
     SY.err='';SY.retry=0;SY.last=Date.now();saveLocal()}
@@ -2418,7 +2469,8 @@ const NEWS=[
   [3,'فروق الجرد (العجز والزيادة بسعر الكلفة) تظهر في تقرير الربح وتدخل صافي الربح.'],
   [4,'قفل البرنامج برمز على جوالك (الإعدادات ← قفل البرنامج).'],
   [5,'إرسال الفاتورة وكشف الحساب صورةً على واتساب (زر «إرسال كصورة»)، والطباعة على طابعة إيصالات بلوتوث (زر «طباعة بلوتوث»، وعرض الورق من الإعدادات).'],
-  [6,'تقارير أعمق (التقارير): المواد الأربح وما بيع بأقل من كلفته والراكدة، والزبائن والورشات بمشترياتهم ومدة سدادهم، واقتراح الطلبية لكل مورد حسب سرعة البيع، ومقارنة الملخص بالفترة السابقة.']];
+  [6,'تقارير أعمق (التقارير): المواد الأربح وما بيع بأقل من كلفته والراكدة، والزبائن والورشات بمشترياتهم ومدة سدادهم، واقتراح الطلبية لكل مورد حسب سرعة البيع، ومقارنة الملخص بالفترة السابقة.'],
+  [7,'إقفال السنة (الإعدادات ← إقفال السنة والأرشيف): تُحفظ أرصدة آخر السنة وتنتقل حركاتها إلى أرشيف يُفتح للقراءة متى شئت، فيبقى البرنامج سريعاً بعد سنوات من العمل.']];
 const newsTop=NEWS.reduce((m,x)=>Math.max(m,x[0]),0);
 /* الجديد الذي لم يره صاحب المحل؛ وجوال جديد (بلا بيانات عند أول عرض للرئيسية) لا جديد عليه */
 function newsNew(){if(LS.get(ROLEK,null)!=='shop')return [];const seen=LS.get(NEWSK,null);
@@ -2569,10 +2621,13 @@ function cmpTag(c,p,sep=' · '){if(!(Math.abs(p)>=1))return '';const d=Math.roun
   return `${sep}<span class="${d>0?'pos':'neg'}" title="مقارنة بالفترة السابقة">${d>0?'▲':'▼'} ${Math.min(999,Math.abs(d))}%</span>`}
 /* لكل مادة: آخر بيع أو صرف، وأول حركة مخزون، وآخر مورد اشتُريت منه؛ وأول يوم فيه حركة (بداية التسجيل) */
 let RS={M:null,v:null};
-function itemStats(){if(RS.M===M)return RS.v;const last={},first={},sup={};let start='';
+function itemStats(){if(RS.M===M)return RS.v;const last={},first={},sup={},Y=M.yr;let start='';
   for(const t of M.list){const d=t.d.slice(0,10),K=KINDS[t.k];start=d;if(!K||!K.s||!t.L)continue;const out=t.k==='sale'||t.k==='issue';
     for(const l of t.L){if(!l.i)continue;first[l.i]=d;if(out&&!last[l.i])last[l.i]=d;if(t.k==='buy'&&t.pid&&!sup[l.i])sup[l.i]=t.pid}}
-  RS={M,v:{last,first,sup,start:start||dstr()}};return RS.v}
+  // بعد إقفال السنة: آخر بيع وآخر مورد وأول يوم من الأرشيف، وسرعة البيع من أول يوم بعد الإقفال (live)
+  start=start||dstr();let live=start;if(Y){for(const id in Y.ls)if(!last[id]&&Y.ls[id])last[id]=Y.ls[id];for(const id in Y.sup)if(!sup[id]&&Y.sup[id])sup[id]=Y.sup[id];
+    const nx=addDays(Y.to,1);if(Y.start&&Y.start<start)start=Y.start;if(live<nx)live=nx;if(start>live)start=live}
+  RS={M,v:{last,first,sup,start,live}};return RS.v}
 
 /* ===== المواد ===== */
 function repItems(from,to,f){const a=agg(from,to),S=itemStats(),t0=dstr(),srt=['p','m','lm'].includes(f.is)?f.is:'p';
@@ -2604,8 +2659,9 @@ function repItems(from,to,f){const a=agg(from,to),S=itemStats(),t0=dstr(),srt=['
 /* ===== الحسابات ===== */
 /* مدة السداد: الدين الأقدم يُسدَّد أولاً، وتُحسب الأيام لما بقي ديناً يوماً أو أكثر (الدفع في يوم الفاتورة لا يدخل المتوسط) */
 let PD={M:null,v:null};
-function payDays(){if(PD.M===M)return PD.v;const Q={},CR={},S={};let A=0,W=0;
-  for(const p of M.partyList){if(p.ty==='s')continue;const b0=num(p.b0);Q[p.id]=b0>0?[{d:'',v:b0}]:[];CR[p.id]=b0<0?-b0:0;S[p.id]={a:0,w:0}}
+function payDays(){if(PD.M===M)return PD.v;const Q={},CR={},S={},Y=M.yr;let A=0,W=0;
+  for(const p of M.partyList){if(p.ty==='s')continue;const o=openQ(p.id),y=Y&&Y.pa[p.id];Q[p.id]=o.q;CR[p.id]=o.cr;
+    S[p.id]=Array.isArray(y)?{a:num(y[0]),w:num(y[1])}:{a:0,w:0};A+=S[p.id].a;W+=S[p.id].w}
   for(let i=M.list.length-1;i>=0;i--){const t=M.list[i],q=Q[t.pid];if(!q)continue;const e=eff(t),d=t.d.slice(0,10);if(e.dr>0)q.push({d,v:e.dr});let c=CR[t.pid]+e.cr;
     while(c>0.009&&q.length){const x=q[0],u=Math.min(x.v,c);if(x.d&&d>x.d){const n=Math.round((pdate(d)-pdate(x.d))/864e5);S[t.pid].a+=u*n;S[t.pid].w+=u;A+=u*n;W+=u}
       x.v-=u;c-=u;if(x.v<=0.009)q.shift()}CR[t.pid]=c}
@@ -2639,7 +2695,7 @@ const REO_W=[['30','30 يوماً'],['60','60 يوماً'],['90','90 يوماً'
 const reoOpt=f=>({w:[30,60,90].includes(+f.w)?+f.w:60,c:[7,15,30,60].includes(+f.c)?+f.c:30});
 /* المقترح = متوسط البيع اليومي × المدة + الحد الأدنى − المخزون؛ بالوحدة الكبيرة (لفة، كرتونة) إن بلغ نصفها */
 function reoRows(win,cover){const S=itemStats(),t0=dstr(),from=addDays(t0,-(win-1));
-  const span=Math.max(1,Math.min(win,dago(S.start)+1)),out={};
+  const span=Math.max(1,Math.min(win,dago(S.live)+1)),out={};
   for(const t of M.list){if(t.d.slice(0,10)<from)break;const sg=t.k==='sale'||t.k==='issue'?1:t.k==='sret'||t.k==='wret'?-1:0;if(!sg)continue;
     for(const l of t.L||[])if(l.i)out[l.i]=(out[l.i]||0)+sg*bq(l)}
   const rows=[];for(const it of M.itemList){const avg=Math.max(0,out[it.id]||0)/span,st=M.stock[it.id]||0,mn=num(it.min);
@@ -2650,12 +2706,12 @@ function reoRows(win,cover){const S=itemStats(),t0=dstr(),from=addDays(t0,-(win-
   const G={};for(const r of rows)(G[r.g]||(G[r.g]=[])).push(r);
   const val=g=>g.reduce((s,r)=>s+r.q*r.c,0);const keys=Object.keys(G).sort((a,b)=>(a?0:1)-(b?0:1)||val(G[b])-val(G[a]));
   return {rows,span,G,keys,val}}
-function repReo(f){const o=reoOpt(f),{span,G,keys,val}=reoRows(o.w,o.c);
+function repReo(f){const o=reoOpt(f),{span,G,keys,val}=reoRows(o.w,o.c),S0=itemStats();
   const left=r=>r.st<=0?'نفد':r.left<1?'يكفي أقل من يوم':'يكفي '+ndays(Math.floor(r.left));
   return `<p class="mute" style="margin-top:0">الكمية المقترحة = ما يُباع في المدة المختارة + الحد الأدنى − المخزون. مجمّعة حسب آخر مورد اشتريت منه المادة.</p>
   <div class="row" style="margin-bottom:6px;align-items:center"><small class="mute" style="min-width:92px">سرعة البيع في آخر</small><div class="seg">${seg('rpw',REO_W,String(o.w))}</div></div>
   <div class="row" style="margin-bottom:10px;align-items:center"><small class="mute" style="min-width:92px">اطلب ما يكفي</small><div class="seg">${seg('rpc',REO_C,String(o.c))}</div></div>
-  ${span<o.w?`<p class="mute">بدأ التسجيل منذ ${ndays(span)} فقط، فسرعة البيع محسوبة عليها.</p>`:''}
+  ${span<o.w?`<p class="mute">${M.yr&&S0.live>S0.start?'بعد إقفال السنة':'بدأ التسجيل'} منذ ${ndays(span)} فقط، فسرعة البيع محسوبة عليها.</p>`:''}
   ${keys.length?keys.map(k=>{const g=G[k],p=k&&M.parties[k];
     return `<section class="sec"><div class="row sp" style="margin-bottom:6px"><h2>${p?esc(p.n):'بلا مورد سابق'} <small class="mute">(${g.length})</small></h2><button type="button" class="btn pri" data-act="poReo" data-id="${esc(k)}">طلبية بها</button></div>
      <div class="scroll"><table><thead><tr><th>المادة</th><th class="n">المخزون</th><th class="n">المقترح</th></tr></thead><tbody>${g.map(r=>`<tr class="click" data-act="item" data-id="${esc(r.it.id)}"><td>${esc(r.it.n)}<br><small class="${r.st<=0?'neg':r.left!=null&&r.left<7?'owe':'mute'}">${r.avg>0?`يُباع ${fq(Math.round(r.avg*300)/10)} ${esc(r.it.u||'')} في الشهر · ${left(r)}`:`تحت الحد الأدنى (${fq(r.it.min)})`}</small></td><td class="n">${fq(r.st)}</td><td class="n"><b>${fq(r.q)}</b> ${esc(r.u)}</td></tr>`).join('')}</tbody></table></div>
@@ -2663,6 +2719,151 @@ function repReo(f){const o=reoOpt(f),{span,G,keys,val}=reoRows(o.w,o.c);
 function poReo(k){const o=reoOpt(ui.f.rep||{}),{G}=reoRows(o.w,o.c),g=G[k||'']||[];if(!g.length)return toast('لا مواد لهذا المورد');
   openEd('po',{pid:k||null,lines:g.map(r=>({i:r.it.id,n:r.it.n,u:r.u,...(r.f>1?{f:r.f}:{}),q:r.q,p:r.c,c:r.c}))})}
 Object.assign(REQ_ACT,{poReo:a=>poReo(a.dataset.id),reoGo:()=>{(ui.f.rep||(ui.f.rep={p:'month',from:dstr(),to:dstr()})).tab='reo';go('reports')}});
+
+/* ---------- إقفال السنة والأرشيف ----------
+   الإقفال يحفظ أثر حركات السنة على كل رصيد في خانة yr/a أو yr/b بالتناوب (سجلاً لكل مادة وحساب ومشروع، انظر yrFrom)، ثم يحذف حركاتها من الدفتر
+   (قيمة null تصل الأجهزة الأخرى بالمزامنة). الرأس meta/yr يشير إلى الخانة، ويُكتب بعدها وتُرسله المزامنة في دفعة مستقلة (sySync)،
+   فلا يأخذ جوال آخر أرصدة إقفال ناقصة؛ والخانة الأخرى تبقى بالإقفال السابق فيمكن التراجع عن آخر إقفال.
+   x: معرّفات حركات آخر إقفال: ما يعود منها من جوال لم يتزامن يُتجاهل، والحركة المتأخرة من جوال آخر بتاريخ السنة المقفلة تُحسب.
+   الأرشيف = نسخة كاملة قبل الإقفال، على هذا الجوال (IDB arch:<to>) وملفاً يُرسل، ويُفتح للقراءة فقط (S.mode='view'). */
+const YRP='meta/yr',ARCHK='kh:arch',VIEWK='kh:view',YR_CH=1500;
+const yrMsg=()=>`هذا التاريخ ضمن سنة مُقفلة (حتى ${fdate(M.yr.to)}): اختر تاريخاً بعده`;
+const yrName=to=>String(to).slice(5)==='12-31'?'سنة '+String(to).slice(0,4):'الحسابات حتى '+fdate(to);
+const yrHead=()=>{const d=M.yr&&S.merged[YRP];return d&&d.h&&d.h.v||null};
+const SS={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
+/* آخر يوم يمكن إقفاله: نهاية السنة الماضية، إن كانت فيها حركات لم تُقفل */
+const yrTarget=()=>`${new Date().getFullYear()-1}-12-31`;
+const yrArc=to=>M.all.filter(t=>t.d.slice(0,10)<=to);
+
+/* أثر الحركات حتى to على كل رصيد، فوق أثر الإقفال السابق: مثل calc وlateDebts وpayDays وjobMat وitemStats تماماً */
+function yrCalc(to){const Y=M.yr,cp=x=>{const o={};if(x&&typeof x==='object')for(const k in x)if(x[k]!=null)o[k]=x[k];return o};
+  const dq=cp(Y&&Y.dq),db=cp(Y&&Y.db),no=cp(Y&&Y.no),ls=cp(Y&&Y.ls),sp=cp(Y&&Y.sup),pa={},j={},bqo={},Q={},CR={},mats={};
+  if(Y){for(const id in Y.pa){const y=Y.pa[id];if(Array.isArray(y))pa[id]=[num(y[0]),num(y[1])]}
+    for(const id in Y.j){const y=Y.j[id];if(y&&typeof y==='object')j[id]={iss:num(y.iss),ret:num(y.ret),paid:num(y.paid),disc:num(y.disc),n:num(y.n),last:String(y.last||''),
+      mat:(Array.isArray(y.mat)?y.mat:[]).filter(r=>r&&r.k).map(r=>({k:String(r.k),i:r.i||null,n:r.n,u:r.u,iq:num(r.iq),iv:num(r.iv),rq:num(r.rq),rv:num(r.rv),cq:num(r.cq)}))}}}
+  for(const id in M.parties){const p=M.parties[id];if(!p||p.ty==='s')continue;const o=openQ(id);Q[id]=o.q.map(x=>({...x}));CR[id]=o.cr}
+  let dc=num(Y&&Y.dc),dbk=num(Y&&Y.dbk),bu=!!(Y&&Y.bu),start=(Y&&Y.start)||'';
+  const arc=yrArc(to).sort(byDate);
+  for(const t of arc){const d=t.d.slice(0,10);if(!start||d<start)start=d;if((t.no||0)>num(no[t.k]))no[t.k]=t.no;if(t.void)continue;
+    const K=KINDS[t.k];if(K.s&&t.L)for(const l of t.L)if(l.i)dq[l.i]=num(dq[l.i])+K.s*bq(l);
+    if(t.pid){const e=eff(t);db[t.pid]=num(db[t.pid])+e.dr-e.cr;const q=Q[t.pid];
+      if(q){if(e.dr>0)q.push({d,v:e.dr});let c=CR[t.pid]+e.cr;
+        while(c>0.009&&q.length){const x=q[0],u=Math.min(x.v,c);if(x.d&&d>x.d){const n=Math.round((pdate(d)-pdate(x.d))/864e5),s=pa[t.pid]||(pa[t.pid]=[0,0]);s[0]+=u*n;s[1]+=u}
+          x.v-=u;c-=u;if(x.v<=0.009)q.shift()}CR[t.pid]=c}}
+    dc+=cashOf(t);const bk=bankOf(t);if(bk){dbk+=bk;bu=true}
+    if(t.jid&&M.jobs[t.jid]){const a=j[t.jid]||(j[t.jid]={iss:0,ret:0,paid:0,disc:0,n:0,last:'',mat:[]});a.n++;if(t.d>a.last)a.last=t.d;
+      if(t.k==='issue'){a.iss+=num(t.tot);a.paid+=num(t.paid)}else if(t.k==='wret'){a.ret+=num(t.tot);a.paid-=num(t.paid)}
+      else if(t.k==='rcpt'){if(t.pm==='disc')a.disc+=num(t.amt);else a.paid+=num(t.amt)}else if(t.k==='pay')a.paid-=num(t.amt);
+      if(t.k==='issue'||t.k==='wret'){const out=t.k==='issue',mm=mats[t.jid]||(mats[t.jid]=new Map(a.mat.map(r=>[r.k,r])));
+        for(const l of t.L||[]){const k=l.i||('~'+l.n),it=l.i&&M.items[l.i];let r=mm.get(k);
+          if(!r){r={k,i:l.i||null,n:it?it.n:l.n,u:it?it.u:l.u,iq:0,iv:0,rq:0,rv:0,cq:0};mm.set(k,r);a.mat.push(r)}
+          if(out){r.iq+=bq(l);r.iv+=num(l.q)*num(l.p);r.cq+=num(l.q)*num(l.c)}else{r.rq+=bq(l);r.rv+=num(l.q)*num(l.p)}}}}
+    if(t.L&&(t.k==='sale'||t.k==='issue'))for(const l of t.L)if(l.i&&!(ls[l.i]>=d))ls[l.i]=d;
+    if(t.k==='buy'&&t.pid&&t.L)for(const l of t.L)if(l.i)sp[l.i]=t.pid}
+  const R=x=>Math.round(x*1e6)/1e6;
+  for(const o of [dq,db])for(const id in o)o[id]=R(o[id]);
+  for(const id in pa)pa[id]=[R(pa[id][0]),R(pa[id][1])];
+  for(const id in j){const a=j[id];for(const k of ['iss','ret','paid','disc'])a[k]=R(a[k]);for(const r of a.mat)for(const k of ['iq','iv','rq','rv','cq'])r[k]=R(r[k])}
+  for(const id in Q){const q=Q[id].filter(x=>x.v>0.009);if(q.length)bqo[id]=q.map(x=>[x.d,R(x.v)])}
+  return {arc,dq,db,no,ls,sp,pa,j,bq:bqo,dc:R(dc),dbk:R(dbk),bu,start}}
+
+/* العمليات بالترتيب: الخانة كاملة (وnull لما لم يعد فيها)، ثم الرأس، ثم حذف الحركات المؤرشفة من الدفتر */
+function yrOps(to){const c=yrCalc(to),old=yrHead(),slot=old&&old.p==='yr/a'?'yr/b':'yr/a',cur=S.merged[slot]||{},ops=[];
+  const A=new Set(c.arc),keys=new Set(),days=Object.keys(S.merged).filter(p=>p.startsWith('days/')&&S.merged[p]&&S.merged[p].t);
+  for(const p of days){const t=S.merged[p].t;for(const k in t)if(t[k]&&A.has(t[k]))keys.add(k)}
+  const ids=[...keys],x={};for(let i=0;i*YR_CH<ids.length;i++)x[i]=ids.slice(i*YR_CH,(i+1)*YR_CH).join(',');
+  for(const [f,o] of [['q',c.dq],['b',c.db],['bq',c.bq],['pa',c.pa],['j',c.j],['no',c.no],['ls',c.ls],['sp',c.sp],['x',x]]){
+    for(const k in o)ops.push({path:slot,f,k:String(k),v:o[k]});
+    for(const k in cur[f]||{})if(!(k in o)&&cur[f][k]!=null)ops.push({path:slot,f,k,v:null})}
+  const at=tstr(),n=c.arc.length,prev=old?{...old}:null;if(prev)delete prev.prev;
+  const hist=[...(old&&Array.isArray(old.hist)?old.hist:[]),{to,at,n}].slice(-30);
+  ops.push({path:YRP,f:'h',k:'v',v:{to,pto:old?String(old.to):'',p:slot,at,start:c.start,n:num(old&&old.n)+n,dc:c.dc,dbk:c.dbk,bu:c.bu,hist,prev}});
+  for(const p of days){const t=S.merged[p].t;for(const k in t)if(t[k]!=null&&keys.has(k))ops.push({path:p,f:'t',k,v:null})}
+  return {ops,n}}
+
+/* حذف الحركات المحذوفة (null) من نسخة هذا الجوال: لا حاجة لها بعد وصولها، والمزامنة ترسل ما في SY.out */
+function yrCompact(){if(S.mode!=='local')return 0;let n=0;
+  for(const p in S.remote){if(!p.startsWith('days/'))continue;const d=S.remote[p],t=d&&d.t;if(!t)continue;let hit=false;for(const k in t)if(t[k]==null){hit=true;break}if(!hit)continue;
+    const nt={};let left=0;for(const k in t)if(t[k]!=null){nt[k]=t[k];left++}else n++;if(left)S.remote[p]={...d,t:nt};else delete S.remote[p]}
+  return n}
+
+/* ---------- الأرشيف: نسخة كاملة على هذا الجوال، ملف يُرسل، ويُفتح للقراءة فقط ---------- */
+const archList=()=>LS.get(ARCHK,[]).filter(a=>a&&typeof a.k==='string'&&a.to).sort((a,b)=>a.to<b.to?1:-1);
+const archFile=to=>`أرشيف-${fileSafe(M.set.name||DEF.name).slice(0,40)}-${String(to).slice(0,4)}.txt`;
+async function archSave(data,meta){const k='arch:'+meta.to;await IDB.set(k,data);LS.set(ARCHK,[...archList().filter(a=>a.k!==k),{k,...meta}]);return k}
+async function archGet(k){try{const s=await IDB.get(k);return typeof s==='string'?s:null}catch(e){return null}}
+async function archShare(k){const data=await archGet(k),a=archList().find(x=>x.k===k);if(!data)return toast('هذا الأرشيف لم يعد على هذا الجوال','bad');
+  const name=archFile(a?a.to:k.slice(5));let f=null;try{f=new File([data],name,{type:'text/plain'})}catch(e){}
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});toast('أُرسل الأرشيف');return}catch(e){if(e&&e.name==='AbortError')return}}
+  await saveFile(name.replace(/\.txt$/,'.json'),data)}
+/* الفتح يعيد تحميل البرنامج على الأرشيف وحده؛ «خروج» يعيده إلى بيانات المحل */
+function archOpen(k){if(!SS.set(VIEWK,k))return toast('تعذّر فتح الأرشيف على هذا الجهاز','bad');location.hash='home';location.reload()}
+async function archOpenData(d,text){const to=d.arch&&/^\d{4}-\d\d-\d\d$/.test(d.arch.to)?d.arch.to:'';if(!to)return toast('ملف الأرشيف غير مكتمل','bad');
+  const k='arch:'+to;try{if(!(await archGet(k)))await archSave(text,{to,at:String(d.arch.at||''),n:num(d.arch.n),size:text.length,file:1})}catch(e){return toast('تعذّر فتح الأرشيف على هذا الجهاز','bad')}
+  archOpen(k)}
+function viewExit(){SS.del(VIEWK);location.hash='settings';location.reload()}
+/* مستندات الدفتر من ملف نسخة (للأرشيف المفتوح) */
+function docsFrom(d){const docs={},ops=[],A=x=>Array.isArray(x)?x.filter(o=>o&&o.id):[];
+  for(const x of A(d.items))ops.push(opOf('cat',x.id,x));for(const x of A(d.parties))ops.push(opOf('ppl',x.id,x));for(const x of A(d.jobs))ops.push(opOf('jobs',x.id,x));
+  for(const t of A(d.tx))if(t.k&&typeof t.d==='string'&&t.d)ops.push(opOf('days',t.id,t,t.doc||t.d.slice(0,10)));
+  if(d.set&&typeof d.set==='object')for(const k in d.set)ops.push(opOf('meta',k,d.set[k]));
+  applyOps(docs,ops);const y=yrBkValid(d.yr);if(y){docs[y.h.p]=y.d;docs[YRP]={h:{v:y.h}}}return docs}
+/* الإقفال داخل ملف النسخة: الرأس ومحتوى خانته */
+function yrBk(){const h=yrHead();if(!h)return null;const s=S.merged[h.p]||{},d={};for(const f in s){const o={};for(const k in s[f]||{})if(s[f][k]!=null)o[k]=s[f][k];d[f]=o}return {h,d}}
+const yrBkValid=y=>y&&y.h&&typeof y.h==='object'&&/^\d{4}-\d\d-\d\d$/.test(String(y.h.to))&&/^yr\/[ab]$/.test(String(y.h.p))&&y.d&&typeof y.d==='object'?y:null;
+/* إقفال من ملف نسخة أحدث من إقفال هذا الجوال: يُكتب في الخانة الأخرى ثم الرأس */
+function yrImportOps(y){const old=yrHead(),slot=old&&old.p==='yr/a'?'yr/b':'yr/a',cur=S.merged[slot]||{},ops=[],F=['q','b','bq','pa','j','no','ls','sp','x'];
+  for(const f of F){const o=y.d[f]&&typeof y.d[f]==='object'?y.d[f]:{};for(const k in o)if(o[k]!=null)ops.push({path:slot,f,k,v:o[k]});
+    for(const k in cur[f]||{})if(cur[f][k]!=null&&o[k]==null)ops.push({path:slot,f,k,v:null})}
+  const h={...y.h,p:slot};delete h.prev;ops.push({path:YRP,f:'h',k:'v',v:h});return ops}
+
+/* بدء البرنامج على أرشيف (من init): لا مزامنة ولا كتابة */
+async function viewInit(k){S.vk=k;const s=await archGet(k);let d=null;try{d=s&&JSON.parse(s)}catch(e){}
+  if(!d||d.app!=='daftar-kahraba'){SS.del(VIEWK);S.vk='';toast('تعذّر فتح الأرشيف','bad');return false}
+  S.mode='view';S.arch=d.arch||{};S.remote=docsFrom(d);COLS.forEach(c=>S.loaded.add(c));
+  const bar=document.createElement('div');bar.className='viewbar';
+  bar.innerHTML=`<span>📦 أرشيف ${esc(S.arch.to?yrName(S.arch.to):'')} · للقراءة فقط</span><button type="button" class="btn" data-act="viewExit">خروج من الأرشيف</button>`;
+  document.body.insertBefore(bar,document.body.firstChild);document.body.classList.add('viewing');rebuild(true);return true}
+
+/* ---------- الإقفال ---------- */
+async function syIdle(ms=90000){const t0=Date.now();while(SY.busy&&Date.now()-t0<ms)await new Promise(r=>setTimeout(r,150))}
+async function yrClose(){if(S.mode!=='local')return toast(S.mode==='view'?'هذا أرشيف للقراءة فقط':'إقفال السنة من برنامج الجوال','bad');
+  const to=yrTarget();if(M.yr&&M.yr.to>=to)return toast('هذه السنة مُقفلة','bad');let n=yrArc(to).length;if(!n)return toast('لا حركات لإقفالها','bad');
+  if(!(await ask(`إقفال ${yrName(to)}: تنتقل ${fmt(n)} حركة إلى أرشيف يُفتح للقراءة متى شئت، وتبقى الأرصدة كما هي: المخزون والحسابات والصندوق والمشاريع. بعد الإقفال لا تُسجَّل حركة بتاريخ ${fdate(to)} أو قبله.${SY.on?' تُزامن الجوالات أولاً.':''}`,'إقفال')))return;
+  if(SY.on){toast('جارٍ المزامنة قبل الإقفال…');await syIdle();await sySync();await syIdle();
+    if(SY.err)return toast('تعذّرت المزامنة: اتصل بالإنترنت ثم أعد المحاولة، كي تصل حركات الجوالات الأخرى قبل الإقفال','bad')}
+  rebuild(true);const r=yrOps(to);n=r.n;if(!n)return toast('لا حركات لإقفالها','bad');   // الأرشيف والإقفال من الحالة نفسها (المزامنة قد تضيف أثناء الحفظ)
+  const at=tstr(),data=backupData({arch:{to,at,n}});let k=null;
+  try{k=await archSave(data,{to,at,n,size:data.length})}catch(e){}
+  if(!k&&!(await saveFile(archFile(to).replace(/\.txt$/,'.json'),data)))return toast('لم يُحفظ الأرشيف؛ لم يُقفل شيء','bad');
+  if(!putOps(r.ops))return;if(yrCompact())saveLocal();
+  const m=modal('أُقفلت السنة',`<p style="margin-top:0">✅ أُقفلت ${esc(yrName(to))}: نُقلت ${fmt(r.n)} حركة إلى الأرشيف، والأرصدة كما هي.</p>
+    ${k?`<p>الأرشيف محفوظ على هذا الجوال. أرسله إلى واتساب أو Drive ليبقى لو ضاع الجوال.</p><div class="row"><button type="button" class="btn pri" data-act="archShare" data-k="${esc(k)}">إرسال الأرشيف</button><button type="button" class="btn" data-act="archOpen" data-k="${esc(k)}">فتح الأرشيف</button></div>`
+      :'<p>حُفظ الأرشيف ملفاً في التنزيلات؛ أرسله إلى واتساب أو Drive ليبقى.</p>'}`);
+}
+/* التراجع عن آخر إقفال: تعود حركاته من أرشيفه (معرّفاتها في x، ومنها المتأخرة بتاريخ أقدم)، ثم الرأس السابق (خانته لم تُمسّ) */
+async function yrUndo(k){const h=yrHead();if(S.mode!=='local'||!h)return;if(h.pto&&!h.prev)return toast('لا يمكن التراجع عن هذا الإقفال','bad');const s=await archGet(k);let d=null;try{d=s&&JSON.parse(s)}catch(e){}
+  if(!d||!d.arch||d.arch.to!==h.to)return toast('أرشيف هذا الإقفال ليس على هذا الجوال','bad');
+  const xs=M.yr.xs,back=(Array.isArray(d.tx)?d.tx:[]).filter(t=>t&&t.id&&t.k&&typeof t.d==='string'&&t.d&&xs.has(String(t.id)));
+  if(!(await ask(`التراجع عن إقفال ${yrName(h.to)}؟ تعود ${fmt(back.length)} حركة إلى الدفتر وتبقى الأرصدة كما هي.`,'تراجع',true)))return;
+  const ops=back.map(t=>opOf('days',t.id,t,t.doc||t.d.slice(0,10)));ops.push({path:YRP,f:'h',k:'v',v:h.prev||null});
+  if(putOps(ops)){toast('أُلغي الإقفال وعادت حركاته');render()}}
+
+function yrPanelHtml(){if(curRole()!=='shop'||S.mode==='view')return '';const to=yrTarget(),Y=M.yr,n=Y&&Y.to>=to?0:yrArc(to).length,L=archList();
+  const done=Y?`<p>آخر إقفال: <b>${esc(yrName(Y.to))}</b>${Y.at?` <small class="mute">(${esc(fdate(Y.at))})</small>`:''}. لا تُسجَّل حركة بتاريخ ${esc(fdate(Y.to))} أو قبله.</p>`:'';
+  const btn=S.mode!=='local'?'<p class="mute">إقفال السنة من برنامج الجوال.</p>':n?`<div class="row"><button type="button" class="btn pri" data-act="yrClose">إقفال ${esc(yrName(to))} (${fmt(n)} حركة)</button></div>`
+    :`<p class="mute" style="margin-bottom:0">${Y&&Y.to>=to?'لا سنة أخرى لإقفالها الآن.':'لا حركات قبل '+esc(fdate(addDays(to,1)))+' لإقفالها.'}</p>`;
+  const rows=L.map(a=>`<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><b>أرشيف ${esc(yrName(a.to))}</b> <small class="mute">${fmt(num(a.n))} حركة${a.at?' · أُقفلت '+esc(fdate(a.at)):''}</small>
+    <div class="row" style="margin-top:6px"><button type="button" class="btn" data-act="archOpen" data-k="${esc(a.k)}">فتح للقراءة</button><button type="button" class="btn" data-act="archShare" data-k="${esc(a.k)}">إرسال</button>
+    ${Y&&a.to===Y.to&&!a.file&&S.mode==='local'&&(Y.prev||!Y.pto)?`<button type="button" class="btn" data-act="yrUndo" data-k="${esc(a.k)}">تراجع عن الإقفال</button>`:''}</div></div>`).join('');
+  return `<h2>إقفال السنة والأرشيف</h2><p class="mute" style="margin-top:0">يحفظ أرصدة آخر السنة (المخزون والحسابات والصندوق والمشاريع) وينقل حركاتها إلى أرشيف تفتحه للقراءة متى شئت، فيبقى البرنامج سريعاً بعد سنوات من العمل.</p>
+    ${done}${btn}${rows}
+    <div class="row" style="margin-top:10px"><label class="btn" style="margin:0;color:var(--ink);font-size:16px">فتح أرشيف من ملف<input type="file" id="archfile" accept=".json,.txt,application/json,text/plain" hidden></label></div>`}
+function yrPanel(){const el=$('#yr');if(!el)return;const h=yrPanelHtml();el.hidden=!h;el.innerHTML=h}
+async function archFromFile(file){let text='',d=null;try{text=await file.text();d=JSON.parse(text)}catch(e){}
+  if(!d||d.app!=='daftar-kahraba')return toast('هذا ليس ملف أرشيف من البرنامج','bad');if(!d.arch)return toast('هذه نسخة احتياطية لا أرشيف؛ استوردها من «استيراد نسخة»','bad');
+  archOpenData(d,text)}
+Object.assign(REQ_ACT,{yrClose:()=>yrClose(),yrUndo:a=>yrUndo(a.dataset.k),archShare:a=>archShare(a.dataset.k),archOpen:a=>archOpen(a.dataset.k),viewExit:()=>viewExit()});
 
 /* ---------- الأحداث ---------- */
 const ACT={...REQ_ACT,
@@ -2769,7 +2970,7 @@ const IN={...REQ_IN,
   rto:el=>{if(el.value){ui.f.rep.to=el.value;render()}}
 };
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.in;if(k&&IN[k]&&(ui.ed||!/^(edq|q|p|ln|act|disc|paid|pm|note|edd)$/.test(k)))IN[k](e.target)});
-document.addEventListener('change',e=>{if(e.target.id==='restore'&&e.target.files[0]){restore(e.target.files[0]);e.target.value=''}});
+document.addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(e.target.id==='restore'){restore(f);e.target.value=''}else if(e.target.id==='archfile'){archFromFile(f);e.target.value=''}});
 document.addEventListener('submit',e=>{if(e.target.id==='sf'){e.preventDefault();saveSettings(e.target)}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){const ms=$$('#modals .mback');if(ms.length){ms[ms.length-1].close();e.preventDefault()}return}
@@ -2785,6 +2986,7 @@ function go(v,keep){ui.keep=!!keep;if(location.hash.slice(1)===v)route();else lo
 function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}if(h.startsWith('order=')){openShopLink(h.slice(6));return}
   if(h.startsWith('sync=')){SY.join=h.slice(5);history.replaceState(null,'',location.pathname+location.search+'#home');h='home';if(S.mode!=='loading')syJoin()}if(h.startsWith('ai=')){if(LS.get(ROLEK,null)!=='shop')setRole('shop');try{ui.aiIn=decodeURIComponent(h.slice(3)).trim()}catch(e){ui.aiIn=''}history.replaceState(null,'',location.pathname+location.search+'#ai');h='ai'}ui.goAi=h==='ai';if(ui.goAi)h='settings';if(!VIEWS.includes(h))h='home';
   if(!ui.keep&&h!==ui.view){ui.job=null;ui.party=null}ui.keep=false;
+  if(h==='sell'&&S.vk)h='docs';
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
 function render(){ui.live=null;ui.after=null;const m=$('#main');
@@ -2806,19 +3008,22 @@ function afterData(){syncBadge();
   const ae=document.activeElement;
   if(ui.live&&ae&&ae.matches&&ae.matches('#main input,#main select,#main textarea'))ui.live();else render()}
 
-async function init(){lockNow();
-  S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);
-  const d=LS.get(DRAFTK,null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d;
+/* ما ينتظر الإرسال والمسودة: لا يُقرأ في الأرشيف المفتوح (لا يُكتب فيه شيء) */
+const loadPend=()=>{S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);const d=LS.get(DRAFTK,null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d};
+async function init(){lockNow();S.vk=SS.get(VIEWK)||'';
+  if(!S.vk)loadPend();
   calc();addEventListener('hashchange',route);route();
   const has=!!(window.claude&&typeof window.claude.use==='function');
   if(has){CAP.dl=window.claude.use('downloads').catch(()=>null);CAP.desk=window.claude.use('desktop').catch(()=>null)}
+  if(S.vk){if(await viewInit(S.vk)){syncBadge();return}loadPend()}   // أرشيف مفتوح للقراءة فقط: لا سحابة ولا مزامنة (وإن تعذّر فتحه يكمل البرنامج عادياً)
   let db=null;if(has){try{db=await window.claude.use('db')}catch(e){db=null}}
   if(db){S.db=db;S.mode='cloud';syncBadge();for(const c of COLS)sub(c);
     setTimeout(()=>{S.slow=true;syncBadge();if(S.loaded.size<COLS.length){rebuild(true)}},10000);
     flush();addEventListener('online',flush);document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
     addEventListener('beforeunload',e=>{if(S.out.length){e.preventDefault();e.returnValue=''}})}
   else{S.mode='local';let r=null,st;try{r=await IDB.get('remote');st=await IDB.get(SYK)}catch(e){}if(!r)r=LS.get(LOCALK,{});if(st===undefined)st=LS.get('kh:sync',null);S.remote=r||{};COLS.forEach(c=>S.loaded.add(c));rebuild(true);
-    await syLoad(st);aiMigrate();if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
+    await syLoad(st);if(yrCompact())saveLocal();   // بعد syLoad: saveLocal يحفظ حالة المزامنة معها
+    aiMigrate();if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
     if(!has&&(location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
   syncBadge()}

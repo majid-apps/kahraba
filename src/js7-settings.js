@@ -1,6 +1,7 @@
 /* ---------- الإعدادات والنسخ الاحتياطي وأدوات المواد ---------- */
 V.settings=()=>{const s=M.set,v=x=>esc(x??'');
-  ui.after=async()=>{syPanel();aiPanel();pinPanel();btPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
+  if(S.mode==='view')return `<div class="head"><h1>الإعدادات</h1></div><section class="card"><h2>أرشيف للقراءة فقط</h2><p style="margin-top:0">تتصفح الآن أرشيف ${esc(S.arch&&S.arch.to?yrName(S.arch.to):'')}: كل الفواتير والكشوف والتقارير كما كانت يوم الإقفال، ولا يُسجَّل فيه شيء.</p><div class="row"><button type="button" class="btn pri" data-act="viewExit">خروج من الأرشيف</button></div></section>`;
+  ui.after=async()=>{syPanel();yrPanel();aiPanel();pinPanel();btPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
     try{const st=await d.install.state();if(st==='available'){box.hidden=false;box.innerHTML='<h2>برنامج على الكمبيوتر</h2><p class="mute">ثبّته كبرنامج مستقل بنافذته وأيقونته على كمبيوتر المحل.</p><button type="button" class="btn pri" data-act="deskInstall">تثبيت على الكمبيوتر</button>'}}catch(e){}};
   return `${banner()}<div class="head"><h1>الإعدادات</h1></div>
   <section class="card" style="margin-bottom:16px"><h2>حفظ البيانات</h2><p style="margin-bottom:0">${S.mode==='cloud'?'البيانات محفوظة في السحابة على حسابك في Claude، وتظهر على كل أجهزتك.':SY.on?'البيانات على هذا الجوال، ومتزامنة مع أجهزة المحل الأخرى عبر السيرفر (مشفّرة).':'البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية بانتظام.'}${S.out.length?` · ${S.out.length} عملية بانتظار الإرسال.`:''}</p>
@@ -27,6 +28,7 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   </div><div class="row end" style="margin-top:12px"><button class="btn pri">حفظ الإعدادات</button></div></form>
   <section class="card sec"><h2>النسخ الاحتياطي والنقل</h2><p class="mute" style="margin-top:0">أرسل نسخة من كل البيانات (المواد والحسابات والمشاريع والفواتير) إلى نفسك على واتساب أو إلى Google Drive، فتبقى لو ضاع الجوال. الاستيراد يدمج النسخة مع الموجود ولا يحذف شيئاً.</p>
    <div class="row"><button type="button" class="btn pri" data-act="backupShare">إرسال نسخة احتياطية (واتساب / Drive)</button><button type="button" class="btn" data-act="backup">تنزيل نسخة احتياطية</button><button type="button" class="btn" data-act="backupCopy">نسخ البيانات</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">استيراد نسخة<input type="file" id="restore" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="btn" data-act="exportItems">تصدير المواد (CSV)</button></div></section>
+  <section class="card sec" id="yr" hidden></section>
   <section class="card sec" id="lk" hidden></section>
   <section class="card sec" id="bt" hidden></section>
   <section class="card sec" id="ai" hidden></section>
@@ -38,16 +40,23 @@ function saveSettings(form){const E=form.elements,ops=[],s=M.set;
     cats:arrOf(E.cats.value),units:arrOf(E.units.value),expc:arrOf(E.expc.value)};
   for(const k in val)if(JSON.stringify(val[k])!==JSON.stringify(s[k]))ops.push(['meta',k,val[k]]);
   if(!ops.length)return toast('لا تغييرات');putMany(ops);toast('تم حفظ الإعدادات')}
-function backupData(){return JSON.stringify({app:'daftar-kahraba',v:1,at:tstr(),set:M.set,items:Object.values(M.items),parties:Object.values(M.parties),jobs:Object.values(M.jobs),tx:Object.values(M.tx)})}
-async function restore(file){let d;try{d=JSON.parse(await file.text())}catch(e){return toast('الملف غير صالح','bad')}
+/* النسخة: كل ما في الدفتر بلا المحذوف وبلا الحركات المؤرشفة، وإقفال السنة (الرأس وخانته) إن وُجد. extra: {arch} للأرشيف */
+function backupData(extra){return JSON.stringify({app:'daftar-kahraba',v:1,at:tstr(),set:M.set,items:Object.values(M.items).filter(Boolean),parties:Object.values(M.parties).filter(Boolean),jobs:Object.values(M.jobs).filter(Boolean),tx:Object.entries(M.tx).filter(([id,t])=>t&&!(M.yr&&typeof t.d==='string'&&yrSkip(M.yr,id,t.d))).map(x=>x[1]),yr:yrBk(),...(extra||{})})}
+async function restore(file){let d,text='';try{text=await file.text();d=JSON.parse(text)}catch(e){return toast('الملف غير صالح','bad')}
   if(!d||d.app!=='daftar-kahraba')return toast('هذا ليس ملف نسخة من البرنامج','bad');
-  const A=x=>Array.isArray(x)?x.filter(o=>o&&o.id):[];const it=A(d.items),pa=A(d.parties),jo=A(d.jobs),tx=A(d.tx).filter(t=>t.k&&t.d);
-  if(!(await ask(`استيراد ${it.length} مادة، ${pa.length} حساب، ${jo.length} مشروع، ${tx.length} حركة؟ يُدمج مع الموجود.`,'استيراد')))return;
+  if(d.arch){if(await ask(`هذا أرشيف ${yrName(d.arch.to)} لا نسخة احتياطية. فتحه للقراءة فقط؟`,'فتح الأرشيف'))archOpenData(d,text);return}
+  if(S.mode==='view')return toast('هذا أرشيف للقراءة فقط','bad');
+  // إقفال السنة في النسخة: يُؤخذ إن كان أحدث من إقفال هذا الجوال؛ وحركات ما قبل آخر إقفال لا تُستورد (أثرها في الأرصدة المحفوظة)
+  const y=yrBkValid(d.yr),useY=y&&(!M.yr||y.h.to>M.yr.to)?y:null,cut=useY?useY.h.to:M.yr?M.yr.to:'';
+  if((useY||M.yr)&&S.mode!=='local')return toast('هذه النسخة فيها سنة مُقفلة؛ استوردها في برنامج الجوال','bad');
+  const A=x=>Array.isArray(x)?x.filter(o=>o&&o.id):[];const it=A(d.items),pa=A(d.parties),jo=A(d.jobs),all=A(d.tx).filter(t=>t.k&&typeof t.d==='string'&&t.d),tx=cut?all.filter(t=>t.d.slice(0,10)>cut):all,skip=all.length-tx.length;
+  if(!(await ask(`استيراد ${it.length} مادة، ${pa.length} حساب، ${jo.length} مشروع، ${tx.length} حركة؟ يُدمج مع الموجود.${skip?` وتُترك ${skip} حركة من سنة مُقفلة (أثرها في الأرصدة المحفوظة).`:''}${useY?` ويُؤخذ إقفال ${yrName(useY.h.to)} من النسخة.`:''}`,'استيراد')))return;
   const ops=[];for(const x of it)ops.push(['cat',x.id,x]);for(const x of pa)ops.push(['ppl',x.id,x]);for(const x of jo)ops.push(['jobs',x.id,x]);
   for(const t of tx){if(!t.doc)t.doc=t.d.slice(0,10);ops.push(['days',t.id,t,t.doc])}
   if(d.set&&typeof d.set==='object'){for(const k in d.set)if(k in DEF)ops.push(['meta',k,d.set[k]]);
     const o=d.set.olk;if(!M.set.olk&&o&&typeof o==='object'&&o.sk&&typeof o.pk==='string')ops.push(['meta','olk',o])}   // روابط قائمة المواد المرسلة تبقى تعمل بعد الاستيراد
-  putMany(ops,true);toast('تم الاستيراد')}
+  const raw=ops.map(x=>opOf(...x)).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+  putOps(useY?raw.concat(yrImportOps(useY)):raw);toast('تم الاستيراد')}
 function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function itemsCsv(){const h=['الاسم','التصنيف','الوحدة','الكلفة','سعر المفرق','سعر الجملة','سعر الورشات','المخزون','الحد الأدنى','الكود','بالدولار'];
   return '﻿'+[h,...M.itemList.map(it=>[it.n,it.c,it.u,num(it.cost),num(it.pr),num(it.pw),num(it.pj),r3(M.stock[it.id]||0),num(it.min),it.k||'',it.usd?'نعم':''])].map(r=>r.map(csvCell).join(',')).join('\r\n')}

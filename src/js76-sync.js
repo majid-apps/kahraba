@@ -45,11 +45,13 @@ async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
   try{
     if(SY.merge){const keys=new Set();let since=0;
       for(let more=true;more;){const r=await syCall('kh_pull',{p_key:SY.auth,p_since:since});
-        for(const x of r.r){keys.add(syId(x));let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}applyOp(S.remote,{path:x[0],f:x[1],k:x[2],v});changed=true}
+        const got=[];for(const x of r.r){keys.add(syId(x));let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}got.push({path:x[0],f:x[1],k:x[2],v})}if(got.length){applyOps(S.remote,got);changed=true}
         since=r.rev;more=!!r.more;if(more){SY.prog=`تنزيل البيانات (${fmt(keys.size)} سجل)`;syncBadge()}}
       SY.out=syAll(0).filter(o=>!keys.has(syId(o))).concat(SY.out);SY.since=since;SY.merge=false;saveLocal()}
     const total=SY.out.length;
-    while(SY.out.length){SY.out=syCompact(SY.out);const b=SY.out.slice(0,SY_BATCH);
+    while(SY.out.length){SY.out=syCompact(SY.out);
+      // رأس إقفال السنة (meta/yr) في دفعة وحده: ما قبله من أرصدة الإقفال يصل الأجهزة الأخرى قبله، وما بعده (حذف الحركات) بعده
+      let n=Math.min(SY_BATCH,SY.out.length);const hi=SY.out.findIndex((o,i)=>i<n&&o[0]==='meta/yr');if(hi>=0)n=hi||1;const b=SY.out.slice(0,n);
       if(total>SY_BATCH){SY.prog=`رفع البيانات ${Math.min(99,Math.round((total-SY.out.length)/total*100))}%`;syncBadge()}
       const ops=[];for(const o of b)ops.push([o[0],o[1],o[2],await syEnc(o),o[4]]);
       const r=await syCall('kh_push',{p_key:SY.auth,p_ops:ops});
@@ -59,7 +61,7 @@ async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
       SY.out.splice(0,b.length);saveLocal()}
     for(let more=true,got=0;more;){const r=await syCall('kh_pull',{p_key:SY.auth,p_since:SY.since});
       if(r.r.length){const pend=new Set(SY.out.map(syId));
-        for(const x of r.r){if(pend.has(syId(x)))continue;let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}applyOp(S.remote,{path:x[0],f:x[1],k:x[2],v});changed=true}
+        const ops=[];for(const x of r.r){if(pend.has(syId(x)))continue;let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}ops.push({path:x[0],f:x[1],k:x[2],v})}if(ops.length){applyOps(S.remote,ops);changed=true}
         got+=r.r.length;if(r.more){SY.prog=`تنزيل البيانات (${fmt(got)} سجل)`;syncBadge()}}
       SY.since=r.rev;more=!!r.more;saveLocal()}
     SY.err='';SY.retry=0;SY.last=Date.now();saveLocal()}

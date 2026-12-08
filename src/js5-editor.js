@@ -23,9 +23,9 @@ function edFromTx(t){const ed=newEd(t.k,{pid:t.pid});
   if(KINDS[t.k].pay&&!KINDS[t.k].job&&num(t.paid)>=num(t.tot)-0.009)ed.paid=null;
   return ed}
 let dT=0;
-function saveDraft(){clearTimeout(dT);dT=setTimeout(()=>{if(ui.ed&&ui.ed.L.length)LS.set(DRAFTK,ui.ed);else LS.del(DRAFTK)},400)}
-function clearDraft(){clearTimeout(dT);LS.del(DRAFTK)}
-async function openEd(k,o={}){
+function saveDraft(){clearTimeout(dT);if(S.vk)return;dT=setTimeout(()=>{if(ui.ed&&ui.ed.L.length)LS.set(DRAFTK,ui.ed);else LS.del(DRAFTK)},400)}
+function clearDraft(){clearTimeout(dT);if(!S.vk)LS.del(DRAFTK)}
+async function openEd(k,o={}){if(S.vk)return toast('هذا أرشيف للقراءة فقط','bad');
   if(ui.ed&&ui.ed.L.length&&!(await ask(`لديك ${KINDS[ui.ed.k].t} غير محفوظة. تجاهلها وفتح جديدة؟`,'فتح جديدة',true)))return;
   ui.back={view:ui.view==='sell'?((ui.back&&ui.back.view)||'home'):ui.view,job:ui.job,party:ui.party};
   ui.ed=o.ed||newEd(k,o);saveDraft();go('sell',true);
@@ -119,7 +119,7 @@ function edView(){const ed=ui.ed,K=KINDS[ed.k],no=ed.no||((M.max[ed.k]||0)+1),j=
    <div class="fld" style="margin-top:12px"><label for="ed-note">ملاحظة</label><input id="ed-note" data-in="note" value="${esc(ed.note)}" placeholder="اختياري" autocomplete="off"></div></div></div>
   <div class="ed-bar"><div class="t"><small>${ed.k==='adj'?'مواد فيها فرق':'الصافي'}</small><b id="bar-tot" class="num">${ed.k==='adj'?ed.L.filter(l=>Math.abs(num(l.q))>1e-9).length:fmt(c.tot)}</b></div><button type="button" class="btn pri" data-act="edSave">حفظ</button></div>`}
 function setLv(v){const ed=ui.ed;ed.lv=v;for(const l of ed.L)if(l.i&&!l.man&&M.items[l.i])l.p=(num(l.f)||1)>1?priceOf2(M.items[l.i],v):priceOf(M.items[l.i],v);render()}
-async function edSave(){const ed=ui.ed,K=KINDS[ed.k];
+async function edSave(){const ed=ui.ed,K=KINDS[ed.k];if(yrDate(ed.d||tstr()))return toast(yrMsg(),'bad');
   const L=ed.L.filter(l=>ed.k==='adj'?Math.abs(num(l.q))>1e-9:num(l.q)>0);
   if(!L.length)return toast(ed.k==='adj'?'لا فروقات للحفظ':ed.k==='wret'?'اكتب كمية مرتجعة لمادة واحدة على الأقل':'أضف مادة واحدة على الأقل','bad');
   if(L.some(l=>!l.i&&!String(l.n||'').trim()))return toast('اكتب وصف الخدمة','bad');

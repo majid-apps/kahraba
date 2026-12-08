@@ -11,7 +11,7 @@ function barsHtml(from,to,days){const n=Math.round((pdate(to)-pdate(from))/864e5
   const td=dstr();return `<div class="bars" role="img" aria-label="المبيعات اليومية">${ds.map(([d,v])=>`<div class="${d===td?'td':''}" title="${fdate(d)}: ${fmt(v)}"><i>${v&&n<=16?short(v):''}</i><span style="height:${mx?Math.max(1,v/mx*100):0}%"></span><em>${n<=16||+d.slice(8)%5===1?+d.slice(8):''}</em></div>`).join('')}</div>`}
 const hbars=(rows,fmtv=fmt)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(([l,v])=>`<div class="hbar"><span>${esc(l)}</span><span class="b"><i style="width:${Math.max(0,v)/mx*100}%"></i></span><b class="num">${fmtv(v)}</b></div>`).join('')};
 const navIcon=v=>{const s=$(`#nav a[data-v="${v}"] svg`);return s?s.outerHTML:''};
-function banner(){let h=ui.view==='home'?newsBox():'';
+function banner(){if(S.mode==='view')return '';let h=ui.view==='home'?newsBox():'';
   if(S.mode==='local'&&!SY.on)h+=SY.ok?`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. <a href="#settings">شغّل المزامنة</a> لتُحفظ على السيرفر مشفّرة وتعمل من أكثر من جوال.</div>`:`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
   if(SY.on&&SY.err&&SY.err!=='net'&&SY.err!=='rate')h+=`<div class="banner bad">المزامنة متوقفة: ${esc(syErrTxt(SY.err))}.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
@@ -26,7 +26,7 @@ V.home=()=>{const td=dstr(),a=agg(td,td);
   const debt=M.partyList.filter(p=>p.ty!=='s').reduce((s,p)=>s+Math.max(0,M.bal[p.id]||0),0);
   const low=lowItems(),open=M.jobList.filter(j=>j.st!=='closed').sort((x,y)=>jobRem(y.id)-jobRem(x.id));
   const fresh=!M.itemList.length&&!M.list.length,late=lateDebts();
-  return `${banner()}${late.length?`<div class="banner">${late.length===1?'حساب واحد عليه':late.length+' حسابات عليها'} دين أقدم من ${LATE} يوماً (المجموع ${fmt(late.reduce((s,x)=>s+x.b,0))}). <button type="button" class="lnk" data-act="lateList">عرض وتذكير</button></div>`:''}
+  return `${banner()}${late.length&&S.mode!=='view'?`<div class="banner">${late.length===1?'حساب واحد عليه':late.length+' حسابات عليها'} دين أقدم من ${LATE} يوماً (المجموع ${fmt(late.reduce((s,x)=>s+x.b,0))}). <button type="button" class="lnk" data-act="lateList">عرض وتذكير</button></div>`:''}
   <section class="hero">
    <div class="hero-top"><div><small>${new Date().getHours()<12?'صباح الخير':'مساء الخير'}</small><h1>${esc(M.set.name||DEF.name)}</h1></div><span class="hero-date">${DAYS[new Date().getDay()]}<b class="num">${fdate(td)}</b></span></div>
    <div class="hero-main"><small>مبيعات اليوم · ${esc(cur())}</small><b class="num">${fmt(a.rev)}</b><span>${a.cnt} فاتورة${a.ret?` · مرتجع ${fmt(a.ret)}`:''}</span></div>
@@ -123,9 +123,9 @@ function partyRows(){const f=ui.f.people,q=norm(f.q);
   return `<div class="list">${a.slice(0,400).map(p=>{const oj=p.ty==='w'?M.jobList.filter(j=>j.pid===p.id&&j.st!=='closed').length:0;
     return `<button type="button" class="li" data-act="party" data-id="${esc(p.id)}"><span class="t"><b>${esc(p.n)}</b><small>${p.ph?`<span class="num">${esc(p.ph)}</span>`:'—'}${oj?` · ${oj} مشروع مفتوح`:''}</small></span><span class="v">${balTag(p.id)}</span></button>`}).join('')}</div>`}
 const stmtLabel=t=>`${KINDS[t.k].t} #${t.no}${t.jid?' — '+jname(t.jid):''}${t.pm==='disc'?' (خصم)':''}${t.note?' — '+t.note:''}`;
-function stmtTable(id){const p=M.parties[id],rows=stmt(id),b0=num(p.b0);
+function stmtTable(id){const rows=stmt(id),b0=b0Of(id),b0t=M.yr&&num(M.yr.db[id])?'الرصيد حتى '+fdate(M.yr.to):'رصيد سابق';
   if(!rows.length&&!b0)return '<div class="empty">لا حركات بعد</div>';
-  return `<div class="scroll"><table><thead><tr><th class="hm">التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${rows.slice(-300).reverse().map(r=>`<tr class="click" data-act="tx" data-id="${esc(r.t.id)}"><td class="num hm">${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}<span class="so num">${fdate(r.t.d)}</span></td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}${b0?`<tr><td class="hm"></td><td>رصيد سابق</td><td class="n">${b0>0?fmt(b0):''}</td><td class="n">${b0<0?fmt(-b0):''}</td><td class="n">${balTxt(b0)}</td></tr>`:''}</tbody></table></div>`}
+  return `<div class="scroll"><table><thead><tr><th class="hm">التاريخ</th><th>البيان</th><th class="n">عليه</th><th class="n">له</th><th class="n">الرصيد</th></tr></thead><tbody>${rows.slice(-300).reverse().map(r=>`<tr class="click" data-act="tx" data-id="${esc(r.t.id)}"><td class="num hm">${fdate(r.t.d)}</td><td>${esc(stmtLabel(r.t))}<span class="so num">${fdate(r.t.d)}</span></td><td class="n">${r.dr?fmt(r.dr):''}</td><td class="n">${r.cr?fmt(r.cr):''}</td><td class="n">${balTxt(r.bal)}</td></tr>`).join('')}${b0?`<tr><td class="hm"></td><td>${b0t}</td><td class="n">${b0>0?fmt(b0):''}</td><td class="n">${b0<0?fmt(-b0):''}</td><td class="n">${balTxt(b0)}</td></tr>`:''}</tbody></table></div>`}
 function partyView(id){const p=M.parties[id],b=r2(M.bal[id]||0),jobs=p.ty==='w'?M.jobList.filter(j=>j.pid===id):[];const sid=esc(id);
   return `<div class="ed-head"><button type="button" class="btn" data-act="partyBack">→ الحسابات</button><h1>${esc(p.n)}</h1><span class="tag">${PT[p.ty]}</span></div>
   <p class="mute" style="margin-top:0">${[p.ph?`<span class="num">${esc(p.ph)}</span>`:'',esc(p.addr||''),p.ty!=='s'?'السعر: '+LV[p.lv||(p.ty==='w'?'j':'r')]:'',esc(p.note||'')].filter(Boolean).join(' · ')}</p>
@@ -159,7 +159,7 @@ V.cash=()=>{const f=ui.f.cash||(ui.f.cash={d:dstr()});const d=f.d;
   const txs=M.list.filter(t=>t.d.slice(0,10)===d&&cashOf(t)!==0);let inn=0,out=0;const by={};
   for(const t of txs){const c=cashOf(t);if(c>0)inn+=c;else out-=c;const k=t.k==='exp'?'مصروف: '+(t.ec||'أخرى'):t.k==='cash'?MV[mvOf(t)][0]:KINDS[t.k].t;by[k]=(by[k]||0)+c}
   const btx=M.list.filter(t=>t.d.slice(0,10)===d&&bankOf(t)!==0);let bin=0,bout=0;for(const t of btx){const c=bankOf(t);if(c>0)bin+=c;else bout-=c}
-  const end=num(M.set.cash0)+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0),open=end-inn+out;
+  const end=cash0Of()+M.list.filter(t=>t.d.slice(0,10)<=d).reduce((s,t)=>s+cashOf(t),0),open=end-inn+out;
   return `${banner()}<div class="head"><h1>الصندوق</h1><input type="date" data-in="cd" value="${d}" style="max-width:180px" aria-label="اليوم"></div>
   <div class="kpis"><div class="kpi hi"><small>في الصندوق الآن</small><b class="num">${fmt(M.cash)}</b></div>${M.bankUsed?`<div class="kpi hi"><small>في المحفظة الآن</small><b class="num">${fmt(M.bank)}</b></div>`:''}<div class="kpi"><small>رصيد بداية اليوم</small><b class="num">${fmt(open)}</b></div><div class="kpi"><small>داخل</small><b class="num pos">${fmt(inn)}</b></div><div class="kpi"><small>خارج</small><b class="num neg">${fmt(out)}</b></div><div class="kpi"><small>رصيد نهاية اليوم</small><b class="num">${fmt(end)}</b></div></div>
   <div class="quick"><button type="button" class="btn pri" data-act="vch" data-k="exp">مصروف</button><button type="button" class="btn" data-act="vch" data-k="rcpt">قبض من حساب</button><button type="button" class="btn" data-act="vch" data-k="pay">دفع لحساب</button><button type="button" class="btn" data-act="vch" data-k="cash" data-dir="in">إيداع في الصندوق</button><button type="button" class="btn" data-act="vch" data-k="cash" data-dir="out">سحب من الصندوق</button><button type="button" class="btn" data-act="vch" data-k="cash" data-mv="bin">حركة المحفظة</button><button type="button" class="btn" data-act="vch" data-k="cash" data-mv="c2b">تحويل صندوق ⇄ محفظة</button><button type="button" class="btn" data-act="dayShare" data-d="${d}">تقرير إقفال اليوم</button></div>
@@ -185,15 +185,16 @@ V.reports=()=>{const f=ui.f.rep||(ui.f.rep={p:'month',from:dstr(),to:dstr()});co
   ${f.p==='custom'?`<input type="date" data-in="rfrom" value="${f.from}" style="max-width:170px" aria-label="من"><input type="date" data-in="rto" value="${f.to}" style="max-width:170px" aria-label="إلى">`:''}</div>`;
   return `<div class="head"><h1>التقارير</h1>${tab==='sum'?'<button type="button" class="btn" data-act="repShare">مشاركة الملخص</button>':''}</div>
   <div class="seg rtabs" style="margin-bottom:10px">${seg('rpt',REP_TABS,tab)}</div>${per}
+  ${M.yr&&tab!=='reo'&&from<=M.yr.to?`<div class="banner">حركات ${esc(fdate(M.yr.to))} وما قبله في أرشيف ${esc(yrName(M.yr.to))}${S.mode==='local'?': افتحه من «الإعدادات» لتقارير تلك الفترة':''}.</div>`:''}
   ${tab==='items'?repItems(from,to,f):tab==='acc'?repAcc(from,to,f):tab==='reo'?repReo(f):repSum(from,to,f)}`};
 /* الملخص: الأرقام الرئيسية مع المقارنة بالفترة السابقة (prevRange في js4b-rep.js) */
-function repSum(from,to,f){const a=agg(from,to),[pf,pt]=prevRange(f.p,from,to),b=agg(pf,pt);
+function repSum(from,to,f){const a=agg(from,to),[pf,pt]=prevRange(f.p,from,to),pa=!!(M.yr&&pf<=M.yr.to),b=pa?agg('9','9'):agg(pf,pt);   // الفترة السابقة في الأرشيف: بلا مقارنة
   const cs=Object.entries(a.cat).sort((x,y)=>y[1].v-x[1].v),its=Object.values(a.item).sort((x,y)=>y.v-x.v).slice(0,20),ex=Object.entries(a.expc).sort((x,y)=>y[1]-x[1]);
   const debt=M.partyList.filter(p=>(M.bal[p.id]||0)>0.009).sort((x,y)=>M.bal[y.id]-M.bal[x.id]).slice(0,10);
   const cred=M.partyList.filter(p=>(M.bal[p.id]||0)<-0.009).sort((x,y)=>M.bal[x.id]-M.bal[y.id]).slice(0,10);
   let sv=0,sr=0;for(const it of M.itemList){const s=Math.max(0,M.stock[it.id]||0);sv+=s*costOf(it);sr+=s*priceOf(it,'r')}
   const pli=p=>`<button type="button" class="li" data-act="party" data-id="${esc(p.id)}"><span class="t"><b>${esc(p.n)}</b><small>${PT[p.ty]}</small></span><span class="v">${balTag(p.id)}</span></button>`;
-  return `<p class="mute" style="margin-top:0">من ${fdate(from)} إلى ${fdate(to)} · المقارنة مع ${fdate(pf)}${pf!==pt?' – '+fdate(pt):''}</p>
+  return `<p class="mute" style="margin-top:0">من ${fdate(from)} إلى ${fdate(to)}${pa?'':` · المقارنة مع ${fdate(pf)}${pf!==pt?' – '+fdate(pt):''}`}</p>
   <div class="kpis"><div class="kpi hi"><small>صافي المبيعات</small><b class="num">${sgn(a.rev)}</b><small>${a.cnt} فاتورة وصرف${cmpTag(a.rev,b.rev)}</small></div>
    <div class="kpi"><small>كلفة البضاعة المباعة</small><b class="num">${fmt(a.cogs)}</b></div>
    <div class="kpi"><small>الربح الإجمالي</small><b class="num ${a.gp<0?'neg':'pos'}">${sgn(a.gp)}</b><small>هامش ${a.rev?Math.round(a.gp/a.rev*100):0}%${cmpTag(a.gp,b.gp)}</small></div>
