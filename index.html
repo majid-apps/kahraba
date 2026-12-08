@@ -1792,7 +1792,7 @@ async function scImages(files,again){if(!SC||SC.busy||!files.length)return;SC.bu
     for(const [i,f] of [...files].entries()){const pre=files.length>1?`صورة ${i+1} من ${files.length}: `:'';
       // Gemini: يقرأ المطبوعة والمكتوبة بخط اليد (عند وجود المفتاح والإنترنت)
       if(aiKey()&&navigator.onLine!==false){
-        try{say(pre+'قراءة الفاتورة بـGemini… (ثوانٍ)');const r=await aiRead(f);if(!SC)return;const R=r.items.map(scAiRow).filter(Boolean);
+        try{say(pre+'قراءة الفاتورة بـGemini… (ثوانٍ)');const r=await aiRead(f);if(!SC)return;const R=aiRows(r.items);
           if(R.length){tot+=scPutRows(R);weak+=R.filter(x=>x.weak).length;const sum=R.reduce((s,x)=>s+num(x.q)*num(x.p),0);
             if(r.total&&Math.abs(sum-r.total)>1)notes.push(`${pre}مجموع المواد ${fmt(sum)} ومجموع الفاتورة ${fmt(r.total)}: قارن الأسطر بالصورة`);
             say(pre+'تمت القراءة');continue}
@@ -1844,15 +1844,18 @@ async function aiCall(path,body,key,ms=90000){const ctl=new AbortController(),tm
       r.status===404?'نموذج Gemini غير موجود':r.status>=500?'Gemini مشغول الآن: حاول بعد قليل':`تعذّرت القراءة بـGemini (${r.status}${m?': '+m.slice(0,90):''})`);
     err.code=r.status;throw err}
   finally{clearTimeout(tm)}}
-// نماذج المفتاح بالترتيب: أحدث Flash ثم Flash-Lite. لكل نموذج حدّه المجاني، فإن انتهى حدّ الأول أو كان مشغولاً جُرّب التالي
+// ترتيب نماذج المفتاح: أحدث Flash ثم Flash-Lite رابعاً (حين يزدحم Flash كله يبقى Lite متاحاً غالباً)، ثم الباقي.
+// لكل نموذج حدّه المجاني، فإن انتهى حدّ نموذج أو كان مشغولاً أو غير متاح جُرّب التالي
+function aiOrder(names){const v=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1])||0,by=(a,b)=>v(b)-v(a);
+  const ok=names.map(n=>String(n).replace(/^models\//,'')).filter(n=>/^gemini-.*flash/.test(n)&&!/image|tts|live|audio|thinking|exp|computer|robotics|8b/.test(n));
+  const lite=n=>/lite/.test(n),stable=n=>/^gemini-\d+(?:\.\d+)?-flash(?:-lite)?$/.test(n);
+  const full=[...new Set([...ok.filter(n=>n==='gemini-flash-latest'),...ok.filter(n=>!lite(n)&&stable(n)).sort(by),...ok.filter(n=>!lite(n)&&!stable(n)&&n!=='gemini-flash-latest').sort(by)])],
+    lt=[...new Set([...ok.filter(n=>n==='gemini-flash-lite-latest'),...ok.filter(n=>lite(n)&&stable(n)).sort(by)])];
+  return [...full.slice(0,3),...lt.slice(0,1),...full.slice(3),...lt.slice(1)].slice(0,8)}
 async function aiModels(key,fresh){const c=LS.get('kh:gm',null);
   if(!fresh&&c&&c.k===key.slice(-6)&&Array.isArray(c.l)&&c.l.length&&Date.now()-c.at<7*864e5)return c.l;
-  const j=await aiCall('models?pageSize=200',null,key,25000),v=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1])||0,by=(a,b)=>v(b)-v(a);
-  const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''))
-    .filter(n=>/^gemini-.*flash/.test(n)&&!/image|tts|live|audio|thinking|exp|computer|robotics|8b/.test(n));
-  const lite=n=>/lite/.test(n),stable=n=>/^gemini-\d+(?:\.\d+)?-flash(?:-lite)?$/.test(n);
-  const l=[...new Set([...ok.filter(n=>n==='gemini-flash-latest'),...ok.filter(n=>!lite(n)&&stable(n)).sort(by),...ok.filter(n=>!lite(n)&&!stable(n)&&n!=='gemini-flash-latest').sort(by),
-    ...ok.filter(n=>n==='gemini-flash-lite-latest'),...ok.filter(n=>lite(n)&&stable(n)).sort(by)])].slice(0,6);
+  const j=await aiCall('models?pageSize=200',null,key,25000);
+  const l=aiOrder((j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name));
   if(!l.length)throw new Error('لم أجد نموذج Gemini مناسباً لهذا المفتاح');
   LS.set('kh:gm',{m:l[0],l,k:key.slice(-6),at:Date.now()});return l}
 async function aiImage(file){const bmp=await createImageBitmap(file),k=Math.min(1,2000/Math.max(bmp.width,bmp.height));
@@ -1872,9 +1875,9 @@ function aiPrompt(){const names=M.itemList.map(it=>String(it.n||'').trim()).filt
 لا تُخرج سطور المجموع والمدفوع والباقي والخصم والعنوان والهاتف، ولا تخترع ما ليس مكتوباً. invoice_total: مجموع المواد المكتوب في الفاتورة قبل أي خصم، و0 إن لم يُكتب.${names.length?'\nمواد المحل:\n'+names.join('\n'):''}`}
 // طلب إلى نماذج المفتاح بالترتيب: انتهاء حدّ نموذج أو انشغاله ينقل إلى التالي، وغير ذلك (المفتاح، الحساب، الموقع) يوقف
 async function aiTry(key,body){let list=await aiModels(key),fresh=false,err=null;const tried=new Set();
-  for(let n=0;n<4;n++){const model=list.find(m=>!tried.has(m));if(!model)break;tried.add(model);
+  for(let n=0;n<5;n++){const model=list.find(m=>!tried.has(m));if(!model)break;tried.add(model);
     try{return {j:await aiCall(`models/${model}:generateContent`,body,key),model}}
-    catch(e){err=e;if(e.code===404){if(!fresh){fresh=true;list=await aiModels(key,true)}}else if(!(e.code===429||e.code>=500))throw e}}
+    catch(e){if(e.code!==404||!err)err=e;if(e.code===404){if(!fresh){fresh=true;list=await aiModels(key,true)}}else if(!(e.code===429||e.code>=500))throw e}}
   throw err||new Error('لم أجد نموذج Gemini مناسباً لهذا المفتاح')}
 async function aiRead(file){const key=aiKey();
   const body={contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:await aiImage(file)}},{text:aiPrompt()}]}],
@@ -1892,6 +1895,10 @@ function scAiRow(x){const n=String(x&&x.name||'').replace(/\s+/g,' ').trim();if(
   const it=mid&&M.items[mid],us=String(x.unit||'').trim();let u=us;if(it&&(!u||![it.u,it.u2].some(y=>y&&norm(y)===norm(u))))u=it.u||u;
   const g=it?{c:it.c,u:it.u}:scGuess(n),off=!!(t&&p&&Math.abs(q*p-t)>Math.max(1,t*.01)),weak=!!x.unclear||off;
   return {n,q,u:u||g.u||'قطعة',us,p,mid,cands,g,on:!weak,weak,src:`قُرئ: ${n} · ${fq(q)}${us?' '+us:''} × ${fmt(p)}${t?' = '+fmt(t):''}${off?' (لا يساوي العدد × السعر)':''}`}}
+// سطر بلا سعر بين أسطر مسعّرة مشكوك فيه (أسعار منزاحة سطراً في صورة مائلة مثلاً) فلا يُحدَّد
+function aiRows(items){const R=items.map(scAiRow).filter(Boolean);
+  if(R.some(x=>x.p>0))for(const x of R)if(!(x.p>0)&&!x.weak){x.weak=true;x.on=false;x.src+=' (بلا سعر)'}
+  return R}
 // نموذج المفتاح (في الإعدادات وفي شاشة إضافة المواد)
 const aiKeyForm=()=>`<ol class="mute ai-steps"><li>افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> وادخل بحساب Google.</li><li>اضغط «Create API key» وانسخ المفتاح.</li><li>الصقه هنا واضغط «حفظ وتجربة».</li></ol>
   <div class="ai-row"><input class="ai-k" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…" aria-label="مفتاح Gemini"><button type="button" class="btn pri ai-save">حفظ وتجربة</button></div>
@@ -1904,7 +1911,7 @@ function aiKeyBind(root,after){const inp=$('.ai-k',root),st=$('.ai-st',root);
     if(!/^[\w.-]{20,200}$/.test(k)){st.textContent='الصق المفتاح كاملاً كما نسخته';return}
     b.disabled=true;st.textContent='تجربة المفتاح…';
     try{let m=(await aiModels(k,true))[0],note='';
-      try{m=(await aiTry(k,{contents:[{role:'user',parts:[{text:'اكتب كلمة واحدة: نعم'}]}]})).model}catch(e){if(e.code!==429)throw e;note=' انتهى حد اليوم الآن، فيعمل لاحقاً.'}
+      try{m=(await aiTry(k,{contents:[{role:'user',parts:[{text:'اكتب كلمة واحدة: نعم'}]}]})).model}catch(e){if(!(e.code===429||e.code>=500))throw e;note=e.code===429?' انتهى حد اليوم الآن، فيعمل لاحقاً.':' Gemini مزدحم الآن، فيعمل بعد قليل.'}
       LS.set('kh:gk',k);inp.value='';st.innerHTML=`✓ يعمل (${esc(m)}): تصوير الفاتورة يقرأ الآن المطبوعة وخط اليد.${note} <button type="button" class="lnk ai-del">إزالة المفتاح</button>`;after&&after(true)}
     catch(e){st.textContent=e.message||String(e)}finally{b.disabled=false}})}
 // الرابط المباشر …/#ai يفتح الإعدادات عند قسم Gemini، وخانة المفتاح جاهزة للصق إن لم يكن مفعّلاً
