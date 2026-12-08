@@ -1,6 +1,6 @@
 /* ---------- الإعدادات والنسخ الاحتياطي وأدوات المواد ---------- */
 V.settings=()=>{const s=M.set,v=x=>esc(x??'');
-  ui.after=async()=>{syPanel();aiPanel();const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
+  ui.after=async()=>{syPanel();aiPanel();if(ui.goAi){ui.goAi=false;setTimeout(aiGo,80)}const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
     try{const st=await d.install.state();if(st==='available'){box.hidden=false;box.innerHTML='<h2>برنامج على الكمبيوتر</h2><p class="mute">ثبّته كبرنامج مستقل بنافذته وأيقونته على كمبيوتر المحل.</p><button type="button" class="btn pri" data-act="deskInstall">تثبيت على الكمبيوتر</button>'}}catch(e){}};
   return `${banner()}<div class="head"><h1>الإعدادات</h1></div>
   <section class="card" style="margin-bottom:16px"><h2>حفظ البيانات</h2><p style="margin-bottom:0">${S.mode==='cloud'?'البيانات محفوظة في السحابة على حسابك في Claude، وتظهر على كل أجهزتك.':SY.on?'البيانات على هذا الجوال، ومتزامنة مع أجهزة المحل الأخرى عبر السيرفر (مشفّرة).':'البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية بانتظام.'}${S.out.length?` · ${S.out.length} عملية بانتظار الإرسال.`:''}</p>

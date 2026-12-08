@@ -73,6 +73,13 @@ mode='ok';
 await p.click('#modals .modal [data-x]');await p.evaluate(()=>{location.hash='#settings'});await p.waitForTimeout(500);
 chk('settings: section shows enabled',await p.$eval('#ai',e=>[e.hidden,/^✓/.test(e.querySelector('.ai-h').textContent)]),[false,true]);
 await p.click('#ai .ai-del');chk('settings: key removed',[await p.evaluate(()=>[localStorage.getItem('kh:gk'),localStorage.getItem('kh:gm')]),/لقراءة المكتوبة بخط اليد/.test(await p.$eval('#ai .ai-h',e=>e.textContent))],[[null,null],true]);
+// الرابط المباشر #ai: الإعدادات عند قسم Gemini وخانة المفتاح جاهزة للصق (من داخل البرنامج، وعند فتحه بالرابط)
+const atAi=q=>q.evaluate(()=>{const e=document.querySelector('#ai'),r=e.getBoundingClientRect(),t=document.querySelector('.top').getBoundingClientRect();
+  return [location.hash,!e.hidden,r.top>=t.bottom-1&&r.top<innerHeight-100,!!document.activeElement&&document.activeElement.classList.contains('ai-k')]});
+await p.evaluate(()=>{location.hash='#home'});await p.waitForTimeout(400);await p.evaluate(()=>{location.hash='#ai'});await p.waitForTimeout(600);
+chk('direct link #ai: Gemini section in view, key box focused',await atAi(p),['#ai',true,true,true]);
+{const p2=await ctx.newPage();p2.on('pageerror',e=>errs.push('p2: '+e.message));await p2.goto('http://127.0.0.1:8765/h.html#ai');await p2.waitForFunction(()=>window.__T&&__T.S.mode==='local');await p2.waitForTimeout(900);
+ chk('app opened by the #ai link',await atAi(p2),['#ai',true,true,true]);await p2.close()}
 await p.fill('#ai .ai-k',KEY);await p.click('#ai .ai-save');await p.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
 chk('settings: key saved again',await p.evaluate(()=>JSON.parse(localStorage.getItem('kh:gk'))),KEY);
 chk('no horizontal overflow (settings)',await p.evaluate(()=>document.documentElement.scrollWidth<=390),true);
