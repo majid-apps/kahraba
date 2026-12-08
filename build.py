@@ -6,9 +6,8 @@ html=(src/'shell.html').read_text().replace('/*CSS*/',css).replace('/*JS*/',js)
 assert '</script' not in js.lower(), 'script close in js'
 pathlib.Path('out/index.html').write_text(html)
 pathlib.Path('out/app.js').write_text(js)
-OLD='البيانات محفوظة على هذا الجهاز فقط. افتح البرنامج من حسابك في Claude لتُحفظ في السحابة وتظهر على كل أجهزتك، ونزّل نسخة احتياطية من «الإعدادات» بين حين وآخر.'
-assert OLD in html
-STAND=html.replace(OLD,'البيانات محفوظة في متصفح هذا الجهاز فقط ولا تظهر على جهاز آخر. نزّل نسخة احتياطية من «الإعدادات» بين حين وآخر، ويمكنك استيرادها على أي جهاز.')
+# نص التنبيه واحد في كل النسخ (لا ذكر لـClaude في نسخة الجوال)
+STAND=html
 pathlib.Path('send/daftar-kahraba.html').write_text(STAND)
 # installable (PWA) build
 P=pathlib.Path('pwa');P.mkdir(exist_ok=True)

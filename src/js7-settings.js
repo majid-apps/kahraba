@@ -1,10 +1,11 @@
 /* ---------- الإعدادات والنسخ الاحتياطي وأدوات المواد ---------- */
 V.settings=()=>{const s=M.set,v=x=>esc(x??'');
-  ui.after=async()=>{const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
+  ui.after=async()=>{syPanel();const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
     try{const st=await d.install.state();if(st==='available'){box.hidden=false;box.innerHTML='<h2>برنامج على الكمبيوتر</h2><p class="mute">ثبّته كبرنامج مستقل بنافذته وأيقونته على كمبيوتر المحل.</p><button type="button" class="btn pri" data-act="deskInstall">تثبيت على الكمبيوتر</button>'}}catch(e){}};
   return `${banner()}<div class="head"><h1>الإعدادات</h1></div>
-  <section class="card" style="margin-bottom:16px"><h2>حفظ البيانات</h2><p style="margin-bottom:0">${S.mode==='cloud'?'البيانات محفوظة في السحابة على حسابك في Claude، وتظهر على كل أجهزتك.':'البيانات محفوظة على هذا الجهاز فقط. نزّل نسخة احتياطية بانتظام.'}${S.out.length?` · ${S.out.length} عملية بانتظار الإرسال.`:''}</p>
+  <section class="card" style="margin-bottom:16px"><h2>حفظ البيانات</h2><p style="margin-bottom:0">${S.mode==='cloud'?'البيانات محفوظة في السحابة على حسابك في Claude، وتظهر على كل أجهزتك.':SY.on?'البيانات على هذا الجوال، ومتزامنة مع أجهزة المحل الأخرى عبر السيرفر (مشفّرة).':'البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية بانتظام.'}${S.out.length?` · ${S.out.length} عملية بانتظار الإرسال.`:''}</p>
    ${S.dead.length?`<p class="neg">${S.dead.length} عملية لم تُقبل في السحابة.</p><div class="row"><button type="button" class="btn" data-act="retryDead">إعادة المحاولة</button><button type="button" class="btn" data-act="copyDead">نسخها</button></div>`:''}</section>
+  <section class="card" id="sy" style="margin-bottom:16px" hidden></section>
   <form id="sf"><div class="two">
   <section class="card"><h2>بيانات المحل</h2><p class="mute" style="margin-top:0">تظهر في رأس الفاتورة وفي رسائل واتساب.</p>
    <div class="fld"><label>اسم المحل</label><input name="name" value="${v(s.name)}"></div>

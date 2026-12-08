@@ -9,17 +9,18 @@ function applyOp(docs,op){const d={...(docs[op.path]||{})};d[op.f]={...(d[op.f]|
 
 const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('daftar-kahraba',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async get(k){const db=await this.open();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
-  async set(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}};
+  async set(k,v){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})},
+  async setMany(o){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite'),s=t.objectStore('kv');for(const k in o)s.put(o[k],k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}};
 let slBusy=false,slDirty=false;
 async function saveLocal(){if(slBusy){slDirty=true;return}slBusy=true;
-  try{do{slDirty=false;try{await IDB.set('remote',S.remote)}catch(e){if(!LS.set(LOCALK,S.remote)){toast('تعذّر الحفظ على هذا الجهاز','bad');break}}}while(slDirty)}finally{slBusy=false}}
+  try{do{slDirty=false;const st=syState();try{await IDB.setMany({remote:S.remote,[SYK]:st})}catch(e){LS.set('kh:sync',st);if(!LS.set(LOCALK,S.remote)){toast('تعذّر الحفظ على هذا الجهاز','bad');break}}}while(slDirty)}finally{slBusy=false}}
 
 /* كل كتابة = مفتاح داخل مستند مجمّع؛ الدمج بالمفتاح يمنع ضياع كتابات جهازين معاً */
 function putMany(list,sort){
   const ops=list.map(([col,key,val,docId])=>({path:pathOf(col,key,docId),f:FLD[col],k:String(key),v:val}));
   if(sort)ops.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
   if(S.mode==='cloud'){S.out.push(...ops);LS.set(OUTK,S.out);flush()}
-  else{for(const op of ops)applyOp(S.remote,op);saveLocal()}
+  else{const t=Date.now();for(const op of ops){applyOp(S.remote,op);if(SY.on)SY.out.push([op.path,op.f,op.k,op.v,t])}saveLocal();syKick()}
   rebuild(true);
 }
 const put=(col,key,val,docId)=>putMany([[col,key,val,docId]]);
@@ -56,6 +57,7 @@ function sub(c){
 }
 function syncBadge(){const el=$('#sync');if(!el)return;let c='',t='';
   if(S.mode==='loading'){c='wait';t='جارٍ التحميل…'}
+  else if(S.mode==='local'&&SY.on){const n=SY.out.length;c=SY.err?'err':SY.busy||n?'wait':'ok';t=SY.err?(n?`غير متصل · ${n} بانتظار الإرسال`:'غير متصل'):SY.busy?(SY.prog||'جارٍ المزامنة…'):n?'جارٍ المزامنة…':'متزامن'}
   else if(S.mode==='local'){c='wait';t='على هذا الجهاز'}
   else if(S.out.length){c=S.err?'err':'wait';t=S.err?`غير متصل · ${S.out.length} بانتظار الحفظ`:'جارٍ الحفظ…'}
   else if(S.loaded.size<COLS.length){c=S.slow?'err':'wait';t=S.slow?'تعذّر الوصول للبيانات':'جارٍ التحميل…'}

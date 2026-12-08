@@ -12,7 +12,8 @@ function barsHtml(from,to,days){const n=Math.round((pdate(to)-pdate(from))/864e5
 const hbars=(rows,fmtv=fmt)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(([l,v])=>`<div class="hbar"><span>${esc(l)}</span><span class="b"><i style="width:${Math.max(0,v)/mx*100}%"></i></span><b class="num">${fmtv(v)}</b></div>`).join('')};
 const navIcon=v=>{const s=$(`#nav a[data-v="${v}"] svg`);return s?s.outerHTML:''};
 function banner(){let h='';
-  if(S.mode==='local')h+=`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. افتح البرنامج من حسابك في Claude لتُحفظ في السحابة وتظهر على كل أجهزتك، ونزّل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
+  if(S.mode==='local'&&!SY.on)h+=SY.ok?`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. <a href="#settings">شغّل المزامنة</a> لتُحفظ على السيرفر مشفّرة وتعمل من أكثر من جوال.</div>`:`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
+  if(SY.on&&SY.err&&SY.err!=='net'&&SY.err!=='rate')h+=`<div class="banner bad">المزامنة متوقفة: ${esc(syErrTxt(SY.err))}.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
   if(S.dead.length)h+=`<div class="banner bad">${S.dead.length} عملية لم تُحفظ في السحابة. افتح <a href="#settings">الإعدادات</a> لإعادة المحاولة.</div>`;
   if(ui.view==='home'&&M.all.length>=20){const lb=M.set.lastBk,dd=lb?Math.round((pdate(dstr())-pdate(lb))/864e5):999;if(dd>14)h+=`<div class="banner">${lb?`آخر نسخة احتياطية قبل ${dd} يوماً`:'لم تحفظ نسخة احتياطية بعد'}. <button type="button" class="lnk" data-act="backupShare">أرسلها الآن إلى واتساب أو Drive</button></div>`}

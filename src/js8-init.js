@@ -67,7 +67,11 @@ const ACT={...REQ_ACT,
   lateList:()=>{ui.f.people={ty:'late',q:''};ui.party=null;go('people')},
   useLast:a=>{const i=+a.dataset.i,l=ui.ed&&ui.ed.L[i],x=l&&lastPx(ui.ed.pid,l.i);if(!x)return;l.p=x.p;l.man=1;drawLines()},
   exportItems:()=>saveFile(`المواد-${dstr()}.csv`,itemsCsv()),
-  retryDead:()=>{S.out.push(...S.dead);S.dead=[];LS.set(DEADK,[]);LS.set(OUTK,S.out);flush();render()},
+  retryDead:()=>{if(S.mode==='local'){if(SY.on){const t=Date.now();SY.out.push(...S.dead.map(o=>[o.path,o.f,o.k,o.v,t]));saveLocal();sySync()}}else{S.out.push(...S.dead);LS.set(OUTK,S.out);flush()}S.dead=[];LS.set(DEADK,[]);render()},
+  syStart:()=>syStart(),syLink:()=>syLinkModal(false),syNow:()=>{sySync();toast('جارٍ المزامنة…')},
+  syStop:async()=>{if(await ask(`إيقاف المزامنة على هذا الجوال؟ تبقى البيانات عليه، ولا تصله تعديلات الأجهزة الأخرى.${SY.out.length?` لم يُرسل ${SY.out.length} تعديل بعد وسيبقى هنا فقط.`:''}`,'إيقاف'))syOff()},
+  syDrop:async()=>{if(!(await ask('حذف بيانات المحل من السيرفر وإيقاف المزامنة على كل الأجهزة؟ تبقى البيانات على كل جوال كما هي، ولا يمكن التراجع.','حذف من السيرفر',true)))return;
+    try{await syCall('kh_drop',{p_key:SY.auth})}catch(e){return toast(syErrTxt(e&&e.code),'bad')}syOff();toast('حُذفت بيانات المحل من السيرفر')},
   copyDead:()=>copy(JSON.stringify(S.dead)),
   deskInstall:async()=>{const d=await CAP.desk;try{await d.install.request()}catch(e){toast('تعذّر التثبيت','bad')}}
 };
@@ -110,7 +114,8 @@ document.addEventListener('keydown',e=>{
 const VIEWS=['order','reply','home','sell','jobs','items','people','buy','docs','cash','orders','reports','settings','more'];
 const NARROW=['home','sell','jobs','items'];
 function go(v,keep){ui.keep=!!keep;if(location.hash.slice(1)===v)route();else location.hash=v}
-function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}if(!VIEWS.includes(h))h='home';
+function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}
+  if(h.startsWith('sync=')){SY.join=h.slice(5);history.replaceState(null,'',location.pathname+location.search+'#home');h='home';if(S.mode!=='loading')syJoin()}if(!VIEWS.includes(h))h='home';
   if(!ui.keep&&h!==ui.view){ui.job=null;ui.party=null}ui.keep=false;
   if(h==='sell'&&!ui.ed){ui.back={view:ui.view==='sell'?'home':ui.view};ui.ed=newEd('sale')}
   ui.view=h;render();window.scrollTo(0,0)}
@@ -144,7 +149,8 @@ async function init(){
     setTimeout(()=>{S.slow=true;syncBadge();if(S.loaded.size<COLS.length){rebuild(true)}},10000);
     flush();addEventListener('online',flush);document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
     addEventListener('beforeunload',e=>{if(S.out.length){e.preventDefault();e.returnValue=''}})}
-  else{S.mode='local';let r=null;try{r=await IDB.get('remote')}catch(e){}if(!r)r=LS.get(LOCALK,{});S.remote=r||{};COLS.forEach(c=>S.loaded.add(c));rebuild(true);
+  else{S.mode='local';let r=null,st;try{r=await IDB.get('remote');st=await IDB.get(SYK)}catch(e){}if(!r)r=LS.get(LOCALK,{});if(st===undefined)st=LS.get('kh:sync',null);S.remote=r||{};COLS.forEach(c=>S.loaded.add(c));rebuild(true);
+    await syLoad(st);if(SY.join)syJoin();else if(!SY.on)syProbe().then(ok=>{if(ok&&ui.view==='home')render()});
     try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
     if(!has&&(location.protocol==='https:'||location.hostname==='localhost')&&'serviceWorker' in navigator&&document.querySelector('link[rel=manifest]'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
   syncBadge()}
