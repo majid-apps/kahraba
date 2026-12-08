@@ -17,11 +17,11 @@ const enter=async(p,v)=>{await p.fill('#lk-p',v);await p.click('#lk-f .btn');awa
 // جوال محل قديم حُدّث: عنده بيانات ولم يُسجَّل فيه ما رآه من الجديد
 const A=await dev('shop',()=>{__T.put('cat','I1',{id:'I1',n:'قاطع',c:'قواطع',u:'قطعة',k:'',usd:false,cost:1,pr:2,pw:2,pj:2,q0:1,min:0,del:false,at:1});localStorage.removeItem('kh:news')});
 await view(A,'more');await view(A,'home');
-chk('news card for an updated shop phone',await news(A),4);
+const NN=await A.evaluate(()=>__T.NEWS.length);chk('news card for an updated shop phone',await news(A),NN);
 await A.click('main .news-b [data-act=newsOk]');await W(A,150);chk('news gone after OK',await news(A),0);
 await A.reload();await A.waitForFunction(()=>__T.S.mode==='local');await W(A,300);chk('news stays gone after reload',await news(A),0);
-const F=await dev('shop');chk('fresh phone: no news, all marked seen',[await news(F),await F.evaluate(()=>localStorage.getItem('kh:news'))],[0,'4']);
-await view(A,'settings');await A.click('[data-act=newsAll]');chk('settings link shows all news',await A.$$eval('#modals ul.news li',a=>a.length),4);
+const F=await dev('shop');chk('fresh phone: no news, all marked seen',[await news(F),await F.evaluate(()=>localStorage.getItem('kh:news'))],[0,String(NN)]);
+await view(A,'settings');await A.click('[data-act=newsAll]');chk('settings link shows all news',await A.$$eval('#modals ul.news li',a=>a.length),NN);
 await A.evaluate(()=>document.querySelectorAll('#modals .mback').forEach(m=>m.close()));
 
 // 2) وضع الرمز من الإعدادات، ورمز الاسترجاع

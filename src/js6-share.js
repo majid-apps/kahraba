@@ -43,16 +43,16 @@ function showTx(id){const t=M.tx[id];if(!t)return;const K=KINDS[t.k],p=M.parties
   ui.share={name:`${K.t}-${t.no}`,title:`${K.t} ${t.no}`,text:txText(t),inner:txInner(t)};
   const phones=[];if(p&&p.ph)phones.push(['',p.ph]);if(j&&j.ph&&j.ph!==(p&&p.ph))phones.push([' لصاحب المشروع',j.ph]);
   modal(`${K.t} #${t.no}${t.void?' (ملغاة)':''}`,`<div class="rcpt">${txInner(t).replace(/<div class="c"><svg.*?<\/svg><\/div>/,'').replace(/<h1>.*?<\/h1>/,'').replace(/<div class="c m">.*?<\/div><hr>/,'')}</div>
-  <div class="row" style="margin-top:12px">${phones.length?phones.map(([l,ph])=>waLink(ph,ui.share.text,'واتساب'+l)).join(''):waLink('',ui.share.text,'واتساب')}
-   <button type="button" class="btn" data-act="copyText">نسخ</button><button type="button" class="btn" data-act="printIt">طباعة / حفظ</button>
+  <div class="row" style="margin-top:12px">${phones.length?phones.map(([l,ph])=>waLink(ph,ui.share.text,'واتساب'+l)).join(''):waLink('',ui.share.text,'واتساب')}${imgBtn()}
+   <button type="button" class="btn" data-act="copyText">نسخ</button><button type="button" class="btn" data-act="printIt">طباعة / حفظ</button>${btBtn()}
    ${!t.void?`<button type="button" class="btn" data-act="${K.lines?'editTx':'editV'}" data-id="${sid}">تعديل</button>`:''}
    ${t.k==='sale'&&!t.void?`<button type="button" class="btn" data-act="retTx" data-id="${sid}">مرتجع منها</button>`:''}
    ${t.k==='quote'&&!t.void?`<button type="button" class="btn pri" data-act="sendQ" data-id="${sid}">إرسال التسعير للورشة برابط</button>`:''}${t.k==='quote'&&!t.void?`<button type="button" class="btn" data-act="convQ" data-k="sale" data-id="${sid}">تحويل لفاتورة بيع</button><button type="button" class="btn" data-act="convQ" data-k="issue" data-id="${sid}">صرف لورشة</button>`:''}
    ${t.k==='po'&&!t.void?`<button type="button" class="btn pri" data-act="convQ" data-k="buy" data-id="${sid}">وصلت البضاعة: فاتورة شراء</button>`:''}
    ${t.void?`<button type="button" class="btn" data-act="unvoid" data-id="${sid}">استعادة</button>`:`<button type="button" class="btn bad" data-act="voidTx" data-id="${sid}">إلغاء ${K.lines?'الفاتورة':'السند'}</button>`}</div>
-  ${t.ed?`<p class="mute" style="font-size:13px">عُدّلت بعد إنشائها.</p>`:''}`)}
+  ${t.ed?`<p class="mute" style="font-size:13px">عُدّلت بعد إنشائها.</p>`:''}`);imgPrep()}
 function share(title,name,text,inner,phones=[]){ui.share={name,title,text,inner};
-  modal(title,`<pre class="rcpt" style="white-space:pre-wrap;font:inherit;margin:0;max-height:46vh;overflow:auto">${esc(text)}</pre><div class="row" style="margin-top:12px">${phones.filter(x=>x[1]).length?phones.filter(x=>x[1]).map(([l,ph])=>waLink(ph,text,'واتساب '+l)).join(''):waLink('',text,'واتساب')}<button type="button" class="btn" data-act="copyText">نسخ</button><button type="button" class="btn" data-act="printIt">طباعة / حفظ</button></div>`)}
+  modal(title,`<pre class="rcpt" style="white-space:pre-wrap;font:inherit;margin:0;max-height:46vh;overflow:auto">${esc(text)}</pre><div class="row" style="margin-top:12px">${phones.filter(x=>x[1]).length?phones.filter(x=>x[1]).map(([l,ph])=>waLink(ph,text,'واتساب '+l)).join(''):waLink('',text,'واتساب')}${imgBtn()}<button type="button" class="btn" data-act="copyText">نسخ</button><button type="button" class="btn" data-act="printIt">طباعة / حفظ</button>${btBtn()}</div>`);imgPrep()}
 function jobShare(id){const j=M.jobs[id],a=M.ja[id],w=M.parties[j.pid],rem=jobRem(id),{rows}=jobMat(id);
   const o=[`*${M.set.name||DEF.name}*`,`كشف مواد مشروع: ${j.n}`,`الورشة: ${w?w.n:'—'}`,`التاريخ: ${fdate(dstr())}`,'—————'];
   for(const r of rows)o.push(`• ${r.n}: مصروف ${fq(r.iq)}${r.rq?`، مرتجع ${fq(r.rq)}`:''}، صافي ${fq(r.nq)} × ${fmt(r.p)} = ${fmt(r.nv)}`);

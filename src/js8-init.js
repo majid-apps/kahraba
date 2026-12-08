@@ -77,7 +77,7 @@ const ACT={...REQ_ACT,
   copyDead:()=>copy(JSON.stringify(S.dead)),
   deskInstall:async()=>{const d=await CAP.desk;try{await d.install.request()}catch(e){toast('تعذّر التثبيت','bad')}}
 };
-const KEEP=new Set(['rqAdd','copyText','printIt','qp','qm','ldel','unit','add','edcat','pfull','pnone']);
+const KEEP=new Set(['rqAdd','copyText','printIt','shareImg','btPrint','qp','qm','ldel','unit','add','edcat','pfull','pnone']);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const f=ACT[a.dataset.act];if(!f)return;e.preventDefault();
   const mb=a.closest('.mback');if(mb&&!KEEP.has(a.dataset.act))mb.close();f(a,e)});
 const IN={...REQ_IN,
