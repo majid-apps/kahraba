@@ -80,7 +80,7 @@ function scAtoms(line){
     if((m=nk.match(/^(\d+(?:[.,]\d+)?)[x×*](\d+(?:[.,]\d+)?)$/))){const a=scVal(m[1]),b=scVal(m[2]);
       if(a<100&&b<100)out.push({k:'spec',raw:m[1]+'×'+m[2],ns:[a,b]});else out.push({k:'n',v:a,d:1},{k:'mul'},{k:'n',v:b,d:1});continue}
     if((m=nk.match(/^(\d{1,3}(?:([.,])\d{3})+)(\d{1,3}(?:\2\d{3})+)$/))){out.push({k:'n',v:scVal(m[1]),d:1},{k:'n',v:scVal(m[3]),d:1});continue}
-    if(/^\d+(?:[.,]\d+)*$/.test(nk)){if(/^0\d{6,}$/.test(nk)||nk.replace(/\D/g,'').length>=11)continue;out.push({k:'n',v:scVal(nk),d:1});continue}
+    if(/^\d+(?:[.,]\d+)*$/.test(nk)){if(/^0\d{6,}$/.test(nk)||/^963\d{8,}$/.test(nk)||nk.replace(/\D/g,'').length>=13)continue;out.push({k:'n',v:scVal(nk),d:1});continue}
     if(/^\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}$/.test(nk))continue;                // تاريخ
     if(/\d/.test(nk)&&/[a-z]/.test(nk)){out.push({k:'spec',raw,ns:(nk.match(/\d+(?:\.\d+)?/g)||[]).map(Number)});continue}  // 16A، MC4
     scWord(raw,nk,out)}
@@ -131,9 +131,9 @@ function scLine(G,mode){
   const N=G.filter(a=>isN(a)&&!a.drop).concat(extra),C=N.filter(a=>a.r!=='s');
   // ثلاثة أرقام: العدد × السعر = المجموع (فاتورة مطبوعة)
   let tri=null;
-  for(const c of C){if(!(c.v>0)||c.r==='q'||c.r==='p')continue;
-    for(const a of C)for(const b of C){if(a===b||a===c||b===c||a.i>b.i&&b.i!=null)continue;
-      if(Math.abs(a.v*b.v-c.v)<=Math.max(1,c.v*.006)&&a.r!=='t'&&b.r!=='t'&&(!tri||c.v>tri[2].v))tri=[a,b,c]}}
+  for(const c of C){if(!(c.v>1)||c.r==='q'||c.r==='p')continue;
+    for(const a of C)for(const b of C){if(a===b||a===c||b===c||a.i>b.i&&b.i!=null||!(a.v>0&&b.v>0))continue;
+      if(Math.abs(a.v*b.v-c.v)<=Math.max(.01,c.v*.006)&&a.r!=='t'&&b.r!=='t'&&(!tri||c.v>tri[2].v))tri=[a,b,c]}}
   if(tri){const [a,b,c]=tri;c.r='t';
     for(const x of C)if(!tri.includes(x)&&x.r==='q'&&x.ub){x.r='';x.ub=0;for(const y of [a,b])if(!y.u)y.u=x.u;x.u='';x.drop=1}
     const isQ=x=>x.r==='q'||x.u,isP=x=>x.r==='p'||x.r==='$';
@@ -177,20 +177,27 @@ function scResolve(L,ref){let q=L.q,p=L.p,t=L.t;const F=L.F.map(x=>x.v);
   if(t&&p&&!q){const k=t/p;if(k>0&&Math.abs(k-Math.round(k*100)/100)<.01)q=Math.round(k*100)/100}
   if(t&&q&&!p)p=r2(t/q);
   return {q:q||1,p:p||0}}
-// النص كله ← أسطر مواد. mode: ocr (صورة) | voice (صوت) | text (مكتوب)
-function scParseText(text,mode){const out=[];let pend=null;
+// «100 كبل … 4000400000»: السعر والمجموع ملتصقان بلا فواصل؛ يُفصلان حيث يساوي عددٌ في السطر × الأول الثاني
+function scUnglue(G){const qs=G.filter(a=>a.k==='N'&&Number.isInteger(a.v)&&a.v>0&&a.v<1e5);
+  for(let j=0;j<G.length;j++){const a=G[j];if(a.k!=='N'||!Number.isInteger(a.v)||a.v<1e5)continue;const s=String(a.v);
+    for(const q of qs){if(q===a)continue;let hit=null;
+      for(let i=2;i<s.length-2&&!hit;i++)if(s[i]!=='0'&&q.v*+s.slice(0,i)===+s.slice(i))hit=[+s.slice(0,i),+s.slice(i)];
+      if(hit){G=[...G.slice(0,j),{...a,v:hit[0]},{...a,v:hit[1]},...G.slice(j+1)];break}}}
+  return G}
+// النص كله ← أسطر مواد. mode: ocr (صورة) | voice (صوت) | text (مكتوب). conf: ثقة القارئ بكل سطر (للصورة)
+function scParseText(text,mode,conf){const out=[];let pend=null,pendC=null;
   let lines=String(text||'').replace(/\r/g,'').split('\n');
   if(mode!=='ocr')lines=lines.flatMap(l=>l.split(/[،؛;]|(?<!\d)\.(?=\s|$)|\s(?:بعدها|بعدين|وبعدين|وبعدها|التالي|التالية|ثم|وثم)\s/));
-  for(const raw of lines){if(!raw||!raw.trim())continue;
-    const A=scAtoms(raw);const nk=norm(toLat(raw));
+  for(const [li,raw] of lines.entries()){if(!raw||!raw.trim())continue;
+    const A=scAtoms(raw);let lc=conf&&conf[li]!=null?conf[li]:null;const nk=norm(toLat(raw));
     const words=A.filter(a=>a.k==='w');const meta=words.filter(a=>SC_META.test(a.nk)).length+(/(^|\D)0\d{6,}|\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}/.test(toLat(raw))?1:0),head=words.filter(a=>SC_HEAD.has(a.nk)).length+A.filter(a=>a.k==='tm'||a.k==='qm').length;
-    let G=scGroup(A);const nums=G.filter(a=>a.k==='N').length,
+    let G=scGroup(A);if(mode==='ocr')G=scUnglue(G);const nums=G.filter(a=>a.k==='N').length,
       free=G.filter((a,j)=>a.k==='N'&&!(G[j+1]&&G[j+1].k==='su')&&!(j===0&&G.length>1&&Number.isInteger(a.v)&&a.v<1000)).length;
     if(meta>=2||meta&&nums<2||head>=2&&nums<2||/^(المجموع|الاجمالي|الصافي|المطلوب|المدفوع|الباقي|الخصم|total)/.test(nk.replace(/^[\d\s.,:|-]+/,'')))continue;
     const hasW=G.some(a=>a.k==='w'||a.k==='spec'||a.k==='u');
     if(mode==='ocr'){
-      if(!free){if(hasW&&words.length<=8)pend=G;continue}
-      if(!hasW){if(pend&&nums>=2)G=pend.concat(G);else{pend=null;continue}}
+      if(!free){if(hasW&&words.length<=8){pend=G;pendC=lc}continue}
+      if(!hasW){if(pend&&nums>=2){G=pend.concat(G);if(pendC!=null)lc=pendC}else{pend=null;continue}}
       pend=null}
     if(!G.some(a=>a.k==='w'||a.k==='spec'||a.k==='u'))continue;
     // «… وعشر بريزات»: عدد بعد واو بعد مادة مكتملة = مادة جديدة (للصوت والكتابة)
@@ -199,7 +206,7 @@ function scParseText(text,mode){const out=[];let pend=null;
       if(mode!=='ocr'&&a.k==='and'&&G[i+1]&&(G[i+1].k==='N'||G[i+1].k==='w')&&cur.some(b=>b.k==='w')&&cur.some((b,j)=>b.k==='N'&&!(cur[j+1]&&cur[j+1].k==='su'))){parts.push(cur);cur=[];continue}
       cur.push(a)}
     parts.push(cur);
-    for(const P of parts){const L=scLine(P,mode);const n=scName(L.nm);if(!n||!/\p{L}{2}/u.test(n))continue;L.n=n;L.mode=mode;L.src=raw.trim();out.push(L)}}
+    for(const P of parts){const L=scLine(P,mode);const n=scName(L.nm);if(!n||!/\p{L}{2}/u.test(n))continue;L.n=n;L.mode=mode;L.src=raw.trim();if(lc!=null)L.c=lc;out.push(L)}}
   return out}
 
 /* ---------- المطابقة مع المواد الموجودة ---------- */
@@ -253,8 +260,9 @@ function scRow(L,mode){let n=L.n,{cands,mid}=scMatch(n),q0=L.q,p0=L.p,t0=L.t,F=L
   const R=scResolve({q:q0,p:p0,t:t0,F},ref);
   if(it){if(!u||![it.u,it.u2].some(x=>x&&norm(x)===norm(u)))u=it.u||''}
   const g=it?{c:it.c,u:it.u}:scGuess(n);
-  const on=mode!=='ocr'||!!(R.p||t0)&&n.length<=60&&(n.match(/\p{L}/gu)||[]).length>=3;
-  return {n,q:R.q,u:u||g.u||'قطعة',us:L.u||'',p:R.p,mid,cands,g,on,src:L.src}}
+  const weak=mode==='ocr'&&(R.p>1e8||L.c!=null&&L.c<70&&!mid);
+  const on=mode!=='ocr'||R.p>0&&n.length<=60&&(n.match(/\p{L}/gu)||[]).length>=3&&!weak;
+  return {n,q:R.q,u:u||g.u||'قطعة',us:L.u||'',p:R.p,mid,cands,g,on,weak,src:L.src}}
 
 /* ---------- قراءة الصورة (محلياً) ---------- */
 let scTessP=null;
@@ -293,20 +301,38 @@ async function scPrep(file){const bmp=await createImageBitmap(file);
   const a=draw(inv?'grayscale(1) invert(1)':'grayscale(1)'),b=draw(inv?'grayscale(1) invert(1) contrast(1.6)':'grayscale(1) contrast(1.6)');bmp.close&&bmp.close();
   try{scClean(a)}catch(e){}
   const blob=cv=>new Promise(ok=>cv.toBlob(ok,'image/png'));return {a:await blob(a),b:await blob(b)}}
+// أسطر القارئ وثقته بكلمات كل سطر (الحروف لا الأرقام): خط اليد وغير الواضح يُقرأ بثقة منخفضة
+function scOcrLines(d){const T=[],C=[];
+  for(const bl of d.blocks||[])for(const pa of bl.paragraphs||[])for(const li of pa.lines||[]){const t=String(li.text||'').trim();if(!t)continue;
+    const ws=li.words||[],W=ws.some(w=>/\p{L}/u.test(w.text))?ws.filter(w=>/\p{L}/u.test(w.text)):ws;let s=0,n=0;
+    for(const w of W){const k=String(w.text).length;s+=w.confidence*k;n+=k}T.push(t);C.push(n?s/n:li.confidence)}
+  return T.length?{text:T.join('\n'),conf:C}:{text:d.text||'',conf:null}}
 // جودة قراءة: سطر يتحقق فيه العدد × السعر = المجموع أثقل، ثم المطابقة مع مادة موجودة
 const scQual=Ls=>Ls.reduce((s,L)=>s+(L.tri?2:0)+(L.p||L.t?.5:0)+(scMatch(L.n).mid?1:0),0);
-async function scImages(files){if(!SC||SC.busy||!files.length)return;SC.busy=1;const st=$('#sc-st',SC.m),say=s=>{if(st)st.textContent=s};let w=null,tot=0;
+async function scImages(files){if(!SC||SC.busy||!files.length)return;SC.busy=1;const st=$('#sc-st',SC.m),say=s=>{if(st)st.textContent=s};let w=null,tot=0,weak=0,bad=0;
   try{if(typeof WebAssembly!=='object')throw new Error('هذا المتصفح قديم لا يقرأ الصور؛ استعمل الصوت أو الكتابة');
-    say('تجهيز قارئ الصور…');let pass='';w=await scWorker(s=>say(pass+s));
-    const read=img=>scLate(150000,'استغرقت القراءة أكثر من دقيقتين؛ جرّب صورة أوضح أو أصغر',w.recognize(img,{},{text:true}).then(r=>r.data.text||''));
+    scPics(files);say('تجهيز قارئ الصور…');let pass='';w=await scWorker(s=>say(pass+s));
+    const read=img=>scLate(150000,'استغرقت القراءة أكثر من دقيقتين؛ جرّب صورة أوضح أو أصغر',w.recognize(img,{},{text:true,blocks:true}).then(r=>scOcrLines(r.data)));
     for(const [i,f] of [...files].entries()){const pre=files.length>1?`صورة ${i+1} من ${files.length}: `:'';pass=pre;
-      const img=await scPrep(f);let tx=await read(img.a),L=scParseText(tx,'ocr');
+      const img=await scPrep(f);let o=await read(img.a),L=scParseText(o.text,'ocr',o.conf);
       // سطر لا يتحقق فيه العدد × السعر = المجموع: قراءة ثانية للصورة بلا تنظيف، ويُؤخذ الأفضل
-      if(!L.length||L.some(x=>!x.tri)){pass=pre+'قراءة ثانية للتأكد: ';const t2=await read(img.b),L2=scParseText(t2,'ocr');if(scQual(L2)>scQual(L)){tx=t2;L=L2}}
-      if(!SC)return;scRaw(tx);tot+=scAddRows(L,'ocr');say(pre+'تمت القراءة')}
-    say(tot?`قُرئت ${tot} مادة — راجعها: الأسماء والأعداد والأسعار، ثم اختر من الأسفل`:'لم أجد مواد واضحة في الصورة. صوّر الفاتورة قريبة ومستوية في ضوء جيد، أو أضفها بالصوت');
+      if(!L.length||L.some(x=>!x.tri)){pass=pre+'قراءة ثانية للتأكد: ';const o2=await read(img.b),L2=scParseText(o2.text,'ocr',o2.conf);if(scQual(L2)>scQual(L)){o=o2;L=L2}}
+      if(!SC)return;scRaw(o.text);
+      // خط اليد: القارئ يخرج أسماء مشوّهة بثقة منخفضة. لا يُضاف شيء إن كانت أكثر الأسطر كذلك،
+      // أو لم يكن فيها سطر متين (العدد × السعر = المجموع، أو مادة مطابقة، أو قراءة واضحة فيها سعر أو عدد)
+      const R=L.map(x=>scRow(x,'ocr')),wk=R.filter(r=>r.weak).length,
+        solid=R.filter((r,j)=>!r.weak&&(L[j].tri||r.mid||(L[j].c==null||L[j].c>=80)&&(r.p>0||r.q>1))).length;
+      if(!solid||wk*2>R.length)bad++;else{tot+=scPutRows(R);weak+=wk}
+      say(pre+'تمت القراءة')}
+    if(bad||weak){const d=$('#sc-picd',SC.m);if(d){d.open=true;d.scrollIntoView({block:'nearest'})}}
+    say(tot?`قُرئت ${tot} مادة${weak?` (${weak} غير واضحة لم تُحدَّد)`:''}${bad?` · ${bad} صورة لم تُقرأ`:''} — راجعها مع الصورة: الأسماء والأعداد والأسعار، ثم اختر من الأسفل`
+      :'لم أستطع قراءة الفاتورة: يبدو أنها بخط اليد أو أن الصورة غير واضحة. الصورة أمامك: اضغط 🎤 واقرأ المواد سطراً سطراً، أو اكتبها في المربع. (للمطبوعة: صوّرها قريبة ومستوية في ضوء جيد)');
   }catch(e){say(e.message||String(e));toast(e.message||'تعذّرت قراءة الصورة','bad')}
   finally{if(w)w.terminate();if(SC)SC.busy=0}}
+// صور الفاتورة في أعلى القائمة (تكبير بالضغط): للمقارنة، ولقراءة المكتوبة بخط اليد بالصوت
+function scPics(files){const d=$('#sc-picd',SC.m),box=$('#sc-pics',SC.m);if(!d||!box)return;
+  for(const f of files){const u=URL.createObjectURL(f);SC.urls.push(u);box.insertAdjacentHTML('beforeend',`<img src="${u}" alt="صورة الفاتورة">`)}
+  d.hidden=false}
 
 /* ---------- الصوت ---------- */
 const SC_LANGS=['ar-SY','ar-JO','ar-LB','ar-SA'];
@@ -345,10 +371,11 @@ function scRowHtml(r,i){const it=r.mid&&M.items[r.mid];
   return `<div class="sc-row${r.on?'':' off'}${it?' has':''}" data-i="${i}">
   <div class="sc-r1"><input type="checkbox" data-f="on"${r.on?' checked':''} aria-label="ضمن القائمة"><input data-f="n" value="${esc(r.n)}" aria-label="اسم المادة" autocomplete="off"><button type="button" class="btn ic sm" data-f="x" aria-label="حذف السطر">✕</button></div>
   <div class="sc-r2"><label><small>العدد</small><input data-f="q" inputmode="decimal" value="${plain(r.q)}"></label><label><small>الوحدة</small><input data-f="u" list="sc-ul" value="${esc(r.u)}" autocomplete="off"></label><label><small>سعر الشراء</small><input data-f="p" inputmode="decimal" value="${r.p?plain(r.p):''}" placeholder="0"></label></div>
-  <select data-f="m" aria-label="المادة في البرنامج">${opts}</select>${it&&r.us&&![it.u,it.u2].some(x=>x&&norm(x)===norm(r.us))?`<small class="warn sc-src1">قُرئت بـ«${esc(r.us)}» والمادة بـ«${esc(it.u||'قطعة')}»: اكتب العدد بالـ${esc(it.u||'قطعة')}</small>`:''}${r.src?`<small class="mute sc-src1">${esc(r.src)}</small>`:''}</div>`}
-function scAddRows(list,mode){if(!SC||!list.length)return 0;const box=$('#sc-rows',SC.m);let h='';
-  for(const L of list){const r=scRow(L,mode);SC.rows.push(r);h+=scRowHtml(r,SC.rows.length-1)}
-  box.insertAdjacentHTML('beforeend',h);scBar();return list.length}
+  <select data-f="m" aria-label="المادة في البرنامج">${opts}</select>${it&&r.us&&![it.u,it.u2].some(x=>x&&norm(x)===norm(r.us))?`<small class="warn sc-src1">قُرئت بـ«${esc(r.us)}» والمادة بـ«${esc(it.u||'قطعة')}»: اكتب العدد بالـ${esc(it.u||'قطعة')}</small>`:''}${r.weak?'<small class="warn sc-src1">⚠️ قراءة غير واضحة: قارنها بالصورة وصحّح الاسم، أو احذف السطر</small>':''}${r.src?`<small class="mute sc-src1">${esc(r.src)}</small>`:''}</div>`}
+function scPutRows(R){if(!SC||!R.length)return 0;const box=$('#sc-rows',SC.m);let h='';
+  for(const r of R){SC.rows.push(r);h+=scRowHtml(r,SC.rows.length-1)}
+  box.insertAdjacentHTML('beforeend',h);scBar();return R.length}
+function scAddRows(list,mode){return scPutRows(list.map(L=>scRow(L,mode)))}
 const scSel=()=>SC?SC.rows.filter(r=>!r.del&&r.on&&String(r.n).trim()&&num(r.q)>0):[];
 function scBar(){if(!SC)return;const b=$('#sc-bar',SC.m);const R=scSel(),nw=R.filter(r=>!r.mid).length,tot=R.reduce((s,r)=>s+num(r.q)*num(r.p),0),k=scEdK();
   if(!SC.rows.some(r=>!r.del)){b.innerHTML='';return}
@@ -385,12 +412,14 @@ function scanSheet(){
   const img=S.mode!=='cloud';scIX=null;
   const m=modal('إضافة مواد من فاتورة أو بالصوت',`<div class="row sc-btns">
     ${img?'<label class="btn" id="sc-img">📷 صورة فاتورة<input type="file" accept="image/*" multiple hidden></label>':''}<button type="button" class="btn" id="sc-mic">🎤 بالصوت</button></div>
-   <p class="mute sc-st" id="sc-st">${img?'صوّر فاتورة المورد المطبوعة أو اختر صورتها، أو ':''}اضغط 🎤 وقل لكل مادة: الاسم ثم العدد ثم السعر.</p>
+   <p class="mute sc-st" id="sc-st">${img?'صوّر فاتورة المورد المطبوعة أو اختر صورتها، أو ':''}اضغط 🎤 وقل لكل مادة: الاسم ثم العدد ثم السعر${img?' (هكذا تُدخل الفاتورة المكتوبة بخط اليد)':''}.</p>
+   <details id="sc-picd" class="sc-picd" hidden><summary>📄 صورة الفاتورة <small class="mute">(اضغطها لتكبيرها)</small></summary><div id="sc-pics" class="sc-pics"></div></details>
    <div class="sc-tx"><textarea id="sc-tx" rows="2" placeholder="أو اكتب مادة في كل سطر، مثل: قاطع 16 أمبير عدد 10 بسعر 25000" aria-label="نص المواد"></textarea><button type="button" class="btn sm" id="sc-add">أضف للقائمة</button></div>
    <div id="sc-rows" class="sc-rows"></div><datalist id="sc-ul">${units().map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
    <details id="sc-rawd" hidden><summary class="mute">النص الذي قُرئ</summary><pre id="sc-raw" class="sc-raw"></pre></details>
-   <div class="sc-bar" id="sc-bar"></div>`,{wide:true,onClose:()=>{scStop();SC=null;scIX=null}});
-  SC={m,rows:[],busy:0,rec:null,recOn:false};
+   <div class="sc-bar" id="sc-bar"></div>`,{wide:true,onClose:()=>{scStop();if(SC)for(const u of SC.urls)URL.revokeObjectURL(u);SC=null;scIX=null}});
+  SC={m,rows:[],busy:0,rec:null,recOn:false,urls:[]};
+  $('#sc-pics',m).onclick=e=>{if(e.target.tagName==='IMG')e.currentTarget.classList.toggle('zoom')};
   const fi=$('#sc-img input',m);if(fi)fi.onchange=()=>{const f=[...fi.files];fi.value='';scImages(f)};
   $('#sc-mic',m).onclick=()=>scMic();
   $('#sc-add',m).onclick=()=>{const t=$('#sc-tx',m);const n=scAddRows(scParseText(t.value,'text'),'text');
@@ -402,8 +431,8 @@ function scanSheet(){
     if(f==='q'||f==='p')r[f]=num(e.target.value);else if(f==='u'||f==='n')r[f]=e.target.value;scBar()});
   rows.addEventListener('change',e=>{const f=e.target.dataset.f;const [d,r]=rowOf(e.target);if(!r)return;
     if(f==='on'){r.on=e.target.checked;d.classList.toggle('off',!r.on)}
-    else if(f==='m'){r.mid=e.target.value;const it=r.mid&&M.items[r.mid];if(it&&![it.u,it.u2].some(x=>x&&norm(x)===norm(r.u)))r.u=it.u||r.u;
+    else if(f==='m'){r.mid=e.target.value;if(r.weak){r.weak=false;r.on=true}const it=r.mid&&M.items[r.mid];if(it&&![it.u,it.u2].some(x=>x&&norm(x)===norm(r.u)))r.u=it.u||r.u;
       if(it&&!num(r.p))r.p=costOf(it);d.outerHTML=scRowHtml(r,+d.dataset.i)}
-    else if(f==='n'&&String(r.n).trim()){const mt=scMatch(r.n);r.cands=mt.cands;if(!mt.cands.some(c=>c.id===r.mid))r.mid=mt.mid;r.g=r.mid?{c:M.items[r.mid].c,u:M.items[r.mid].u}:scGuess(r.n);d.outerHTML=scRowHtml(r,+d.dataset.i)}
+    else if(f==='n'&&String(r.n).trim()){if(r.weak){r.weak=false;r.on=true}const mt=scMatch(r.n);r.cands=mt.cands;if(!mt.cands.some(c=>c.id===r.mid))r.mid=mt.mid;r.g=r.mid?{c:M.items[r.mid].c,u:M.items[r.mid].u}:scGuess(r.n);d.outerHTML=scRowHtml(r,+d.dataset.i)}
     scBar()});
   return m}

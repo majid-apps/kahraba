@@ -69,6 +69,17 @@ await one('ocr invoice',ocr,'ocr',[['قاطع 16 أمبير',10,'قطعة',25000
 await one('ocr address line dimmed or skipped','حماة شارع العلمين 15','ocr',[]);
 // الكلمات بأخطاء قراءة بسيطة تُطابق (فاطع ← قاطع)
 await one('ocr typo match','1 فاطع 25 أمبير قطعة 4 26,000 104,000','ocr',[['فاطع 25 أمبير',4,'قطعة',26000,'قاطع 1 فاز 25 أمبير',true]]);
+// السعر والمجموع ملتصقان بلا فواصل (يُفصلان بالعدد في السطر)
+await one('ocr glued without separators','1 قاطع 16 أمبير قطعة 10 25000250000\n2 بريزة مزدوجة قطعة 20 350070000','ocr',[['قاطع 16 أمبير',10,'قطعة',25000,'قاطع 1 فاز 16 أمبير',true],['بريزة مزدوجة',20,'قطعة',3500,'بريزة مزدوجة',true]]);
+chk('ocr zeros are not a total',await p.evaluate(()=>__T.scParseText('0. 0... 1 و قاطم','ocr').map(L=>L.tri)),[false]);
+await one('ocr phones still dropped','مفتاح مزدوج 6 3000 963933123456','ocr',[['مفتاح مزدوج',6,'قطعة',3000,'مفتاح مزدوج',true]]);
+// ثقة القارئ: سطر غير واضح بلا مادة مطابقة لا يُحدَّد، والمطابق يبقى محدداً
+const weakOf=(t,c)=>p.evaluate(([t,c])=>__T.scParseText(t,'ocr',[c]).map(L=>{const r=__T.scRow(L,'ocr');return [r.n,r.p,!!r.weak,r.on]}),[t,c]);
+chk('low confidence new item: weak, unchecked',await weakOf('محوّل ستلايت هيونداي 3 12000 36000',55),[['محوّل ستلايت هيونداي',12000,true,false]]);
+chk('high confidence new item: checked',await weakOf('محوّل ستلايت هيونداي 3 12000 36000',91),[['محوّل ستلايت هيونداي',12000,false,true]]);
+chk('low confidence but matched item: checked',await weakOf('بريزة مزدوجة 20 3500 70000',60),[['بريزة مزدوجة',3500,false,true]]);
+chk('absurd price: weak',await weakOf('محوّل ستلايت 3 900000000',95).then(a=>a.map(x=>[x[2],x[3]])),[[true,false]]);
+chk('no conf (typed text): never weak',await p.evaluate(()=>__T.scParseText('محوّل ستلايت 3 12000','text').map(L=>!!__T.scRow(L,'text').weak)),[false]);
 chk('no page errors',errs,[]);
 for(const r of R)console.log(r[0],r[1],r[0]==='FAIL'?'\n   got  '+r[2]+'\n   want '+r[3]:'');
 console.log(R.filter(r=>r[0]==='PASS').length+' PASS, '+R.filter(r=>r[0]==='FAIL').length+' FAIL');await b.close()})();

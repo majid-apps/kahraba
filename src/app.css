@@ -232,3 +232,9 @@ body.solo .sync{display:none}
 .sc-sum{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:15px}
 .sc-bar .row .btn{flex:1 1 150px}
 .sc-note{font-size:12px;margin:6px 0 0}
+.sc-picd{margin:0 0 10px}
+.sc-picd summary{cursor:pointer;font-size:14px;padding:4px 0}
+.sc-pics{max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--pan);margin-top:6px}
+.sc-pics img{display:block;width:100%;height:auto;cursor:zoom-in}
+.sc-pics img+img{border-top:2px dashed var(--line)}
+.sc-pics.zoom img{width:250%;max-width:none;cursor:zoom-out}
