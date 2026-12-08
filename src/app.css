@@ -215,6 +215,7 @@ body.solo .sync{display:none}
 .sc-tx{display:grid;gap:6px;margin-bottom:12px}
 .sc-tx textarea{min-height:48px;resize:vertical}
 .sc-tx .btn{justify-self:end}
+.sc-tx .lnk{justify-self:start;text-align:start;padding:0}
 .sc-row{border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;background:var(--card)}
 .sc-row.has{border-inline-start:4px solid var(--good)}
 .sc-row.off{opacity:.5}

@@ -42,12 +42,12 @@ chk('typed rows',await rows(),[['قاطع 16 أمبير','4','قطعة','26000',
 chk('textarea cleared',await p.$eval('#sc-tx',e=>e.value),'');
 chk('ambiguous breaker offers both',await p.$$eval('#sc-rows .sc-row:nth-child(4) [data-f=m] option',a=>a.map(o=>o.textContent).slice(1).sort()),['✓ قاطع 1 فاز 32 أمبير','✓ قاطع 3 فاز 32 أمبير']);
 const sum=()=>p.$eval('#sc-bar .sc-sum',e=>[...e.children].map(s=>s.textContent.replace(/\s+/g,' ').trim()).join(' | '));
-chk('bar summary',await sum(),'4 مادة · منها 2 جديدة | المجموع 482,000');
+chk('bar summary',await sum(),'4 مواد · منها 2 جديدة | المجموع 482,000');
 // اختيار المادة من القائمة، إلغاء سطر، تعديل عدد
 await p.selectOption('#sc-rows .sc-row:nth-child(4) [data-f=m]','D');await W(80);
 chk('picked existing',await p.$eval('#sc-rows .sc-row:nth-child(4)',d=>[d.classList.contains('has'),(d.querySelector('[data-f=m]').selectedOptions[0]||{}).textContent]),[true,'✓ قاطع 1 فاز 32 أمبير']);
 await p.uncheck('#sc-rows .sc-row:nth-child(3) [data-f=on]');await p.fill('#sc-rows .sc-row:nth-child(1) [data-f=q]','5');await W(80);
-chk('bar after edits',await sum(),'3 مادة | المجموع 472,000');
+chk('bar after edits',await sum(),'3 مواد | المجموع 472,000');
 // الصوت
 await p.evaluate(()=>{__sr.queue.push('بريزة مزدوجة عشرة بألفين وخمسمية','لمبة ليد 30 واط خمس حبات بسعر 9000')});
 await p.click('#sc-mic');await W(60);

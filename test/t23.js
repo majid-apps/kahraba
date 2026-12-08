@@ -63,7 +63,7 @@ chk('rows from Gemini (matched, unclear and wrong-total unchecked)',rows,[['قا
 chk('new item is offered as new',/^➕ مادة جديدة/.test(rows[5]&&rows[5][4]||''),true);
 chk('two warnings shown',await p.$$eval('#sc-rows .sc-row .warn',a=>a.filter(x=>/غير واضحة/.test(x.textContent)).length),2);
 const st=await p.$eval('#sc-st',e=>e.textContent);info('status',st);
-chk('status: count, unclear, total mismatch',[/قُرئت 6 مادة/.test(st),/2 غير واضحة/.test(st),/مجموع المواد 849,000 ومجموع الفاتورة 844,000/.test(st)],[true,true,true]);
+chk('status: count, unclear, total mismatch',[/قُرئت 6 مواد/.test(st),/2 غير واضحة/.test(st),/مجموع المواد 849,000 ومجموع الفاتورة 844,000/.test(st)],[true,true,true]);
 chk('photo not duplicated on re-read',await p.$$eval('#sc-pics img',a=>a.length),1);
 const gen=reqs.filter(r=>r.method==='POST'&&/inline_data/.test(r.body||''));chk('one image call to the picked model',gen.map(r=>r.path),['/v1beta/models/gemini-flash-latest:generateContent']);
 chk('key tested with a short text call before saving',reqs.some(r=>r.method==='POST'&&r.key===KEY&&!/inline_data/.test(r.body||'')),true);

@@ -235,6 +235,7 @@ body.solo .sync{display:none}
 .sc-tx{display:grid;gap:6px;margin-bottom:12px}
 .sc-tx textarea{min-height:48px;resize:vertical}
 .sc-tx .btn{justify-self:end}
+.sc-tx .lnk{justify-self:start;text-align:start;padding:0}
 .sc-row{border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;background:var(--card)}
 .sc-row.has{border-inline-start:4px solid var(--good)}
 .sc-row.off{opacity:.5}
@@ -297,7 +298,7 @@ body.solo .sync{display:none}
 <div id="print"></div>
 <script>
 (()=>{'use strict';
-const BUILD="8/12 13:58";
+const BUILD="8/12 14:45";
 /* ---------- أدوات عامة ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -1663,9 +1664,13 @@ function scUnglue(G){const qs=G.filter(a=>a.k==='N'&&Number.isInteger(a.v)&&a.v>
       if(hit){G=[...G.slice(0,j),{...a,v:hit[0]},{...a,v:hit[1]},...G.slice(j+1)];break}}}
   return G}
 // النص كله ← أسطر مواد. mode: ocr (صورة) | voice (صوت) | text (مكتوب). conf: ثقة القارئ بكل سطر (للصورة)
-function scParseText(text,mode,conf){const out=[];let pend=null,pendC=null;
+function scParseLines(text,mode,conf){const out=[];let pend=null,pendC=null;
   let lines=String(text||'').replace(/\r/g,'').split('\n');
-  if(mode!=='ocr')lines=lines.flatMap(l=>l.split(/[،؛;]|(?<!\d)\.(?=\s|$)|\s(?:بعدها|بعدين|وبعدين|وبعدها|التالي|التالية|ثم|وثم)\s/));
+  // مواد متتالية في سطر واحد تُفصل بالفاصلة أو «ثم»…؛ وجزء بلا اسم («50 قطعة، 1,500 ل.س للقطعة») يبقى مع المادة قبله
+  if(mode!=='ocr')lines=lines.flatMap(l=>{const o=[];
+    for(const x of l.split(/[،؛;]|(?<!\d)\.(?=\s|$)|\s(?:بعدها|بعدين|وبعدين|وبعدها|التالي|التالية|ثم|وثم)\s/))
+      if(o.length&&!scAtoms(x).some(a=>a.k==='w'||a.k==='spec'))o[o.length-1]+=' '+x;else o.push(x);
+    return o});
   for(const [li,raw] of lines.entries()){if(!raw||!raw.trim())continue;
     const A=scAtoms(raw);let lc=conf&&conf[li]!=null?conf[li]:null;const nk=norm(toLat(raw));
     const words=A.filter(a=>a.k==='w');const meta=words.filter(a=>SC_META.test(a.nk)).length+(/(^|\D)0\d{6,}|\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}/.test(toLat(raw))?1:0),head=words.filter(a=>SC_HEAD.has(a.nk)).length+A.filter(a=>a.k==='tm'||a.k==='qm').length;
@@ -1686,6 +1691,71 @@ function scParseText(text,mode,conf){const out=[];let pend=null,pendC=null;
     parts.push(cur);
     for(const P of parts){const L=scLine(P,mode);const n=scName(L.nm);if(!n||!/\p{L}{2}/u.test(n))continue;L.n=n;L.mode=mode;L.src=raw.trim();if(lc!=null)L.c=lc;out.push(L)}}
   return out}
+
+/* ---------- نص منسوخ من برامج الذكاء الاصطناعي (ChatGPT، Gemini…) ---------- */
+// جدول Markdown (|) أو جدول منسوخ (Tab) بعناوين أعمدة أو بلا عناوين، وقوائم مرقّمة وعريض، وكلام قبل المواد وبعدها
+const SC_COL=(()=>{const m={},a=(r,ws)=>{for(const w of ws.split(' '))m[norm(w)]=r};
+  a('n','المادة المواد الصنف الأصناف البيان الاسم اسم الوصف item items description name product');a('b','الماركة ماركة النوع نوع الموديل موديل brand type model');
+  a('q','الكمية كمية العدد عدد qty quantity');a('u','الوحدة وحدة unit');a('p','السعر سعر الإفرادي إفرادي الإفرادية إفرادية الثمن ثمن التكلفة تكلفة الكلفة كلفة price cost');
+  a('t','المجموع مجموع الإجمالي إجمالي الإجمالية إجمالية القيمة قيمة المبلغ total amount');a('s','# م ت الرقم رقم التسلسل تسلسل no');return m})();
+// عمود السعر: «سعر الوحدة» و«القيمة الإفرادية» سعر القطعة، و«السعر الإجمالي» و«Total Price» المجموع، أياً كان ترتيب الأعمدة
+const SC_PU=new Set('الإفرادي إفرادي الإفرادية إفرادية الوحدة وحدة للوحدة القطعة للقطعة unit'.split(' ').map(norm));
+const scColRole=c=>{const ws=norm(c).split(/[^\p{L}\d#]+/u),rs=ws.map(w=>SC_COL[w]).filter(Boolean);
+  if(rs.includes('p')||rs.includes('t'))return ws.some(w=>SC_PU.has(w))||!rs.includes('t')?'p':'t';return rs[0]||''};
+const scCells=l=>{const s=l.trim();if(s.includes('\t'))return s.split('\t').map(x=>x.trim());
+  return (s.match(/\|/g)||[]).length>=2?s.replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim()):null};
+// تنسيق Markdown: عريض، عناوين، علامات القوائم (- • 1. 1))
+const scMd=l=>String(l).replace(SC_BIDI,'').replace(/\*\*|__|`+/g,'').replace(/(^|\s)\*(?=\S)|(?<=\S)\*(?=\s|$)/g,'$1')
+  .replace(/^\s*(?:>\s*|#{1,6}\s+)/,'').replace(/^\s*(?:[-*•·▪◦➤✓✔]|\d{1,3}[.)](?!\d)|\(\d{1,3}\))\s*/,'');
+// «؟» أو «غير واضح»: السطر يُعرض غير محدد للمراجعة (والطلب المنسوخ يطلب ذلك)
+const SC_UNS=/[?؟]|غير\s+(?:واضح|مقروء|مؤكد)/,SC_UNSG=/\(?\s*(?:غير\s+(?:واضح|مقروء|مؤكد)[ةه]?|[?؟]+)\s*\)?/g;
+const scCellN=c=>{const G=scGroup(scAtoms(c)).filter(a=>a.k==='N');return G.length?G[0].v:0};
+const scCellU=c=>{const a=scAtoms(c).find(x=>x.k==='u');return a?a.u:''};
+const scMw=n=>n>=3&&n<=10?'مواد':'مادة';   // «4 مواد»، «12 مادة»
+const SC_NUMW=/ل\.?\s?س\.?|ليرة|ليرات|ألف|الف|آلاف|مليون|syp|sp|\$|usd|دولار/gi;
+const SC_TOTW=/^(المجموع|مجموع|الاجمالي|اجمالي|الصافي|المطلوب|المدفوع|الباقي|الخصم|total|subtotal)/;
+// كلام لا مادة: مقدمة أو ملاحظة أو سؤال (بلا أرقام، أو يبدأ بكلمة كلام)
+const SC_PROSE=/^(ملاحظ|لاحظت|اليك|فيما يلي|بالتاكيد|هذه |هذا هو|هل |يمكنك|يمكنني|ارجو|اتمني|حسنا|لقد|اذا كان|note|here|sure)/;
+const scProse=l=>{const s=norm(l).replace(/^[^\p{L}\d]+/u,'');if(!s)return true;if(SC_PROSE.test(s))return true;
+  return !/\d/.test(toLat(l))&&(/[:：?؟!]\s*$/.test(l.trim())||s.split(' ').length>=6||/(الصوره|المقروءه|الموجوده|التاليه|قائمه|بيانات|الجدول)/.test(s))};
+// سطر جدول ← سطر مواد. R أدوار الأعمدة من عناوينها؛ بلا عناوين: الاسم أول خانة فيها كلام، ثم العدد والسعر والمجموع بالترتيب
+function scTabRow(c,R,raw){const uns=SC_UNS.test(raw),cl=x=>toLat(x).replace(/٫/g,'.').replace(SC_UNSG,' ').replace(/\s+/g,' ').trim();
+  let n='',b='',q=0,u='',p=0,t=0,F=[];
+  if(R&&R.includes('n'))c.forEach((x,i)=>{const r=R[i],v=cl(x);if(!v)return;
+    if(r==='n')n=n?n+' '+v:v;else if(r==='b')b=b?b+' '+v:v;else if(r==='q'){q=scCellN(v);u=u||scCellU(v)}else if(r==='u')u=scCellU(v)||v;
+    else if(r==='p')p=scCellN(v);else if(r==='t')t=scCellN(v)});
+  else{let cs=c.map(cl);if(cs.length>1&&/^\d{1,3}[.)]?$/.test(cs[0])&&/\p{L}/u.test(cs[1]))cs=cs.slice(1);   // رقم التسلسل
+    // صيغة الطلب المنسوخ (الاسم | العدد | الوحدة | سعر الوحدة | المجموع): بالموضع، ولو كُتب 0 أو - في خانة الوحدة
+    const nb=x=>!/\p{L}{2}/u.test(x.replace(SC_NUMW,'')),ub=x=>!x||/^[-–—0]$/.test(x);
+    if(cs.length===5&&/\p{L}{2}/u.test(cs[0])&&nb(cs[1])&&nb(cs[3])&&nb(cs[4])&&(ub(cs[2])||!/\d/.test(cs[2]))){
+      n=cs[0];q=scCellN(cs[1]);u=ub(cs[2])?'':scCellU(cs[2])||cs[2];p=scCellN(cs[3]);t=scCellN(cs[4])}
+    else{cs=cs.filter(Boolean);
+    const ni=cs.findIndex(x=>/\p{L}{2}/u.test(x)&&!(scCellU(x)&&!/\d/.test(toLat(x))&&!x.includes(' ')));if(ni<0)return null;n=cs[ni];
+    const N=[];for(const x of cs.slice(ni+1)){if(/\d/.test(toLat(x)))N.push(scCellN(x));const w=scCellU(x);if(w&&!u)u=w}
+    if(N.length>=3)[q,p,t]=N;else F=N.map((v,i)=>({v,i:i+1}))}}
+  if(b)n+=' '+b;
+  if(!n||!/\p{L}{2}/u.test(n)||SC_TOTW.test(norm(n)))return null;
+  if(!q&&!p&&t&&!F.length){q=1;p=t}                                          // مبلغ بلا عدد ولا سعر
+  return {n,nm:[{i:0,t:n}],q,qh:!!q,u,p,t,F,ub:null,tri:!!(q&&p&&t&&Math.abs(q*p-t)<=Math.max(1,t*.006)),mode:'text',src:raw.trim(),unsure:uns}}
+function scParseText(text,mode,conf){if(mode!=='text')return scParseLines(text,mode,conf);
+  const out=[];let R=null;
+  for(const raw of String(text||'').replace(/\r/g,'').split('\n')){const l=scMd(raw);if(!l.trim()){R=null;continue}
+    const c=scCells(l);
+    if(c){if(c.every(x=>!x||/^:?-{2,}:?$/.test(x)))continue;                // |---|:---:|
+      const roles=c.map(scColRole);
+      if(!c.some(x=>/\d/.test(toLat(x)))&&roles.filter(r=>r&&r!=='s').length>=2){R=roles;continue}   // عناوين الأعمدة
+      const L=scTabRow(c,R,l);if(L)out.push(L);continue}
+    R=null;if(scProse(l))continue;
+    const uns=SC_UNS.test(l);for(const L of scParseLines(l.replace(SC_UNSG,' '),'text')){if(uns)L.unsure=true;out.push(L)}}
+  return out}
+// طلب جاهز يُنسخ إلى ChatGPT أو Gemini مع صورة الفاتورة، فيكتب المواد بالشكل الذي يُفهم هنا تماماً
+const SC_AIPROMPT=`اقرأ فاتورة شراء المواد الكهربائية في الصورة (مطبوعة أو مكتوبة بخط اليد).
+اكتب كل مادة في سطر واحد بهذا الشكل بالضبط، بلا جدول وبلا أي شرح:
+الاسم | العدد | الوحدة | سعر الوحدة | المجموع
+- الأرقام كما في الفاتورة، بالأرقام الإنجليزية وبلا فواصل، مثل 25000.
+- إن لم يُكتب العدد أو السعر أو المجموع فاكتب 0، وإن لم تُكتب الوحدة فاتركها فارغة.
+- إن كان في السطر كلمة أو رقم غير واضح فاكتب ؟ في آخره.
+- لا تكتب عنوان الفاتورة ولا سطر المجموع الكلي.`;
 
 /* ---------- المطابقة مع المواد الموجودة ---------- */
 function scStem(w){w=SC_BP[w]||w;if(w.length>4&&/^(ال|لل|بال)/.test(w))w=w.replace(/^(ال|لل|بال)/,'');w=SC_BP[w]||w;
@@ -1738,8 +1808,8 @@ function scRow(L,mode){let n=L.n,{cands,mid}=scMatch(n),q0=L.q,p0=L.p,t0=L.t,F=L
   const R=scResolve({q:q0,p:p0,t:t0,F},ref);
   if(it){if(!u||![it.u,it.u2].some(x=>x&&norm(x)===norm(u)))u=it.u||''}
   const g=it?{c:it.c,u:it.u}:scGuess(n);
-  const weak=mode==='ocr'&&(R.p>1e8||L.c!=null&&L.c<70&&!mid);
-  const on=mode!=='ocr'||R.p>0&&n.length<=60&&(n.match(/\p{L}/gu)||[]).length>=3&&!weak;
+  const weak=!!L.unsure||mode==='ocr'&&(R.p>1e8||L.c!=null&&L.c<70&&!mid);
+  const on=!L.unsure&&(mode!=='ocr'||R.p>0&&n.length<=60&&(n.match(/\p{L}/gu)||[]).length>=3&&!weak);
   return {n,q:R.q,u:u||g.u||'قطعة',us:L.u||'',p:R.p,mid,cands,g,on,weak,src:L.src}}
 
 /* ---------- قراءة الصورة (محلياً) ---------- */
@@ -1816,7 +1886,7 @@ async function scImages(files,again){if(!SC||SC.busy||!files.length)return;SC.bu
     SC.last=tot?null:files;
     if(bad||weak){const d=$('#sc-picd',SC.m);if(d){d.open=true;d.scrollIntoView({block:'nearest'})}}
     const ai=aiMsg?` (Gemini: ${aiMsg}، فقُرئت على الجهاز)`:'';
-    if(tot)say(`قُرئت ${tot} مادة${weak?` (${weak} غير واضحة لم تُحدَّد)`:''}${bad?` · ${bad} صورة لم تُقرأ`:''} — راجعها مع الصورة: الأسماء والأعداد والأسعار، ثم اختر من الأسفل${notes.length?'. ⚠️ '+notes.join('. '):''}${ai}`);
+    if(tot)say(`قُرئت ${tot} ${scMw(tot)}${weak?` (${weak} غير واضحة لم تُحدَّد)`:''}${bad?` · ${bad} صورة لم تُقرأ`:''} — راجعها مع الصورة: الأسماء والأعداد والأسعار، ثم اختر من الأسفل${notes.length?'. ⚠️ '+notes.join('. '):''}${ai}`);
     else{const k=aiKey();say(`لم أستطع قراءة الفاتورة: يبدو أنها بخط اليد أو أن الصورة غير واضحة${aiMsg?` (Gemini: ${aiMsg})`:''}. الصورة أمامك: اضغط 🎤 واقرأ المواد سطراً سطراً، أو اكتبها في المربع.${k||aiErr?'':' ولقراءة خط اليد فعّل Gemini من الأسفل.'} (للمطبوعة: صوّرها قريبة ومستوية في ضوء جيد)`);
       if(!k&&!aiErr)scAiOpen()}
     // رفضت Google المفتاح: تُفتح خانة مفتاح جديد وفيها السبب
@@ -2009,7 +2079,7 @@ const scSel=()=>SC?SC.rows.filter(r=>!r.del&&r.on&&String(r.n).trim()&&num(r.q)>
 function scBar(){if(!SC)return;const b=$('#sc-bar',SC.m);const R=scSel(),nw=R.filter(r=>!r.mid).length,tot=R.reduce((s,r)=>s+num(r.q)*num(r.p),0),k=scEdK();
   if(!SC.rows.some(r=>!r.del)){b.innerHTML='';return}
   const pct=`مفرق ${fq(num(M.set.mr))}٪، جملة ${fq(num(M.set.mw))}٪، ورشات ${fq(num(M.set.mj))}٪`;
-  b.innerHTML=`<div class="sc-sum"><span><b class="num">${R.length}</b> مادة${nw?` · منها <b class="num">${nw}</b> جديدة`:''}</span><span>المجموع <b class="num">${fmt(tot)}</b></span></div>
+  b.innerHTML=`<div class="sc-sum"><span><b class="num">${R.length}</b> ${scMw(R.length)}${nw?` · منها <b class="num">${nw}</b> جديدة`:''}</span><span>المجموع <b class="num">${fmt(tot)}</b></span></div>
   <div class="row">${k?`<button type="button" class="btn pri" data-sc="ed"${R.length?'':' disabled'}>إضافة إلى ${esc(KINDS[k].t)}</button>`:`<button type="button" class="btn pri" data-sc="buy"${R.length?'':' disabled'}>فاتورة شراء بهذه المواد</button><button type="button" class="btn" data-sc="items"${R.length?'':' disabled'}>إضافة إلى المواد فقط</button>`}</div>
   ${nw?`<p class="mute sc-note">المادة الجديدة تُحفظ بسعر الشراء المقروء كلفةً، وأسعار بيعها منه بنسب الربح في الإعدادات (${pct}).</p>`:''}`}
 // إنشاء المواد الجديدة (مرة واحدة لكل اسم) ← [{it,q,p,u}]
@@ -2029,12 +2099,12 @@ function scDo(how){if(!SC)return;const {ops,out,made}=scCommit();if(!out.length)
     if(M.set.upcost!==false)for(const x of out){const it=x.it;if(made.includes(it)||!x.p)continue;const ln=scLineFor(x),pc=ln.p/(num(ln.f)||1);
       if(Math.abs(costOf(it)-pc)>0.009){ops.push(['cat',it.id,{...it,cost:it.usd?r2(pc/(rate()||1)):r2(pc),at:Date.now()}]);upd++}}
     if(ops.length)putMany(ops,true);SC.m.close();
-    toast(made.length||upd?`أُضيفت ${made.length} مادة جديدة${upd?` وحُدّثت كلفة ${upd}`:''}`:'كل المواد موجودة من قبل');if(ui.view==='items')render();else go('items');return}
+    toast(made.length||upd?`أُضيفت ${made.length} ${scMw(made.length)} جديدة${upd?` وحُدّثت كلفة ${upd}`:''}`:'كل المواد موجودة من قبل');if(ui.view==='items')render();else go('items');return}
   if(ops.length)putMany(ops,true);
   const lines=out.map(x=>scLineFor({...x,it:M.items[x.it.id]||x.it}));SC.m.close();
   if(how==='ed'&&ui.ed){const ed=ui.ed;for(const ln of lines){const j=ed.L.findIndex(l=>l.i===ln.i&&(num(l.f)||1)===(num(ln.f)||1));
       if(j>=0){ed.L[j].q=r3(num(ed.L[j].q)+ln.q);if(!num(ed.L[j].p))ed.L[j].p=ln.p}else ed.L.push(ln)}
-    drawLines();const rs=$('#ed-res');if(rs)rs.innerHTML=resHtml();saveDraft();toast(`أُضيفت ${lines.length} مادة إلى ${KINDS[ed.k].t}`);return}
+    drawLines();const rs=$('#ed-res');if(rs)rs.innerHTML=resHtml();saveDraft();toast(`أُضيفت ${lines.length} ${scMw(lines.length)} إلى ${KINDS[ed.k].t}`);return}
   openEd('buy',{lines})}
 const scAiHtml=()=>`<summary>✍️ قراءة الفواتير المكتوبة بخط اليد (Gemini)</summary>${aiKeyForm()}`;
 function scAiOpen(msg){const d=SC&&$('#sc-ai',SC.m);if(!d)return;d.innerHTML=scAiHtml();d.hidden=false;d.open=true;$$('details',d).forEach(x=>x.open=true);
@@ -2047,7 +2117,8 @@ function scanSheet(){
    <p class="mute sc-st" id="sc-st">${img?(aiKey()?'صوّر فاتورة المورد (مطبوعة أو بخط اليد) أو اختر صورتها، أو ':'صوّر فاتورة المورد المطبوعة أو اختر صورتها، أو '):''}اضغط 🎤 وقل لكل مادة: الاسم ثم العدد ثم السعر.</p>
    ${img?`<details id="sc-ai" class="sc-ai"${aiKey()?' hidden':aiBad(aiOwn())||aiBad(AI_DEF.k)?' open':''}>${scAiHtml()}</details>`:''}
    <details id="sc-picd" class="sc-picd" hidden><summary>📄 صورة الفاتورة <small class="mute">(اضغطها لتكبيرها)</small></summary><div id="sc-pics" class="sc-pics"></div></details>
-   <div class="sc-tx"><textarea id="sc-tx" rows="2" placeholder="أو اكتب مادة في كل سطر، مثل: قاطع 16 أمبير عدد 10 بسعر 25000" aria-label="نص المواد"></textarea><button type="button" class="btn sm" id="sc-add">أضف للقائمة</button></div>
+   <div class="sc-tx"><button type="button" class="lnk" id="sc-aip">📋 نسخ طلب جاهز لـChatGPT أو Gemini</button>
+     <textarea id="sc-tx" rows="2" placeholder="أو الصق هنا نص الفاتورة من ChatGPT أو Gemini، أو اكتب مادة في كل سطر، مثل: قاطع 16 أمبير عدد 10 بسعر 25000" aria-label="نص المواد"></textarea><button type="button" class="btn sm" id="sc-add">أضف للقائمة</button></div>
    <div id="sc-rows" class="sc-rows"></div><datalist id="sc-ul">${units().map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
    <details id="sc-rawd" hidden><summary class="mute">النص الذي قُرئ</summary><pre id="sc-raw" class="sc-raw"></pre></details>
    <div class="sc-bar" id="sc-bar"></div>`,{wide:true,onClose:()=>{scStop();if(SC)for(const u of SC.urls)URL.revokeObjectURL(u);SC=null;scIX=null}});
@@ -2057,8 +2128,13 @@ function scanSheet(){
     if(SC.last)scImages(SC.last,true);else if(st)st.textContent='✓ فُعّلت قراءة خط اليد: صوّر الفاتورة أو اختر صورتها'});
   const fi=$('#sc-img input',m);if(fi)fi.onchange=()=>{const f=[...fi.files];fi.value='';scImages(f)};
   $('#sc-mic',m).onclick=()=>scMic();
-  $('#sc-add',m).onclick=()=>{const t=$('#sc-tx',m);const n=scAddRows(scParseText(t.value,'text'),'text');
-    if(n){t.value='';$('#sc-st',m).textContent=`أُضيفت ${n} مادة إلى القائمة`}else if(t.value.trim())toast('لم أفهم مادة في النص: اكتب الاسم ثم العدد ثم السعر','bad')};
+  // النص المكتوب أو الملصوق (من ChatGPT أو Gemini): «أضف للقائمة»، أو وحده عند لصق نص فيه مواد
+  const addText=quiet=>{const t=$('#sc-tx',m),R=scParseText(t.value,'text').map(L=>scRow(L,'text')),n=scPutRows(R),w=R.filter(r=>r.weak).length;
+    if(n){t.value='';$('#sc-st',m).textContent=`أُضيفت ${arN(n,['مادة واحدة','مادتان','مواد','مادة'])} إلى القائمة${w?` (${w===1?'واحدة':w} منها غير واضحة لم تُحدَّد)`:''}: راجع الأسماء والأعداد والأسعار، ثم اختر من الأسفل`}
+    else if(t.value.trim()&&!quiet)toast('لم أفهم مادة في النص: اكتب الاسم ثم العدد ثم السعر','bad');return n};
+  $('#sc-add',m).onclick=()=>addText();
+  $('#sc-tx',m).addEventListener('paste',()=>setTimeout(()=>{const t=$('#sc-tx',m);if(t&&/\n/.test(t.value.trim()))addText(true)},0));
+  $('#sc-aip',m).onclick=async()=>{await copy(SC_AIPROMPT);$('#sc-st',m).textContent='نُسخ الطلب: افتح ChatGPT أو Gemini والصقه مع صورة الفاتورة، ثم انسخ جوابه كله والصقه في المربع هنا.'};
   $('#sc-bar',m).onclick=e=>{const b=e.target.closest('[data-sc]');if(b&&!b.disabled)scDo(b.dataset.sc)};
   const rows=$('#sc-rows',m),rowOf=el=>{const d=el.closest('.sc-row');return d?[d,SC.rows[+d.dataset.i]]:[]};
   rows.addEventListener('click',e=>{const x=e.target.closest('[data-f="x"]');if(!x)return;const [d,r]=rowOf(x);if(!r)return;r.del=1;d.remove();scBar()});
