@@ -23,9 +23,9 @@ function unitOfName(n){const it=M.itemList.find(x=>x.n===n);if(it)return it.u||'
 
 /* شاشة الورشة: كتابة الطلب */
 V.order=()=>{const d=reqDraft(),h=whist(),sh=ordShop(),L=olList(),f=olF(),units=[...new Set(['قطعة','متر','لفة','علبة','كرتونة',...units_()])];
-  if(sh.k)ui.after=()=>olFetch();
-  return `<div class="head"><h1>طلب مواد من المحل</h1></div>
-  <div class="banner">${L?`اختر المواد من قائمة <b>${esc(sh.s)}</b> أو اكتبها، فيصل الطلب إليه على واتساب ويعيده لك مسعّراً.`:`اكتب المواد التي تحتاجها، فيصل الطلب إلى <b>${esc(sh.s)}</b> على واتساب، ويعيده لك مسعّراً.`}</div>
+  const pm=ptMine();if(sh.k)ui.after=()=>{olFetch();if(pm)ptFetch()};
+  return `<div class="head"><h1>طلب مواد من المحل</h1>${pm?'<a href="#acct" class="btn sm">حسابي</a>':''}</div>
+  <div class="banner">${pm?`اختر المواد من قائمة <b>${esc(sh.s)}</b> أو اكتبها، فيصل الطلب إليه مباشرة ويصلك التسعير هنا. ومن «حسابي» ترى رصيدك وكشف حسابك.`:L?`اختر المواد من قائمة <b>${esc(sh.s)}</b> أو اكتبها، فيصل الطلب إليه على واتساب ويعيده لك مسعّراً.`:`اكتب المواد التي تحتاجها، فيصل الطلب إلى <b>${esc(sh.s)}</b> على واتساب، ويعيده لك مسعّراً.`}</div>
   <div class="panel">
    <div class="g2"><div class="fld"><label>اسم الورشة / المعلّم *</label><input data-in="rq" data-f="w" value="${esc(d.w)}" autocomplete="name"></div>
    <div class="fld"><label>رقمك (واتساب) *</label><input data-in="rq" data-f="ph" inputmode="tel" value="${esc(d.ph)}"></div></div>
@@ -38,9 +38,10 @@ V.order=()=>{const d=reqDraft(),h=whist(),sh=ordShop(),L=olList(),f=olF(),units=
    <div id="rq-lines">${rqLines(d)}</div>
    <div class="fld" style="margin-top:12px"><label>ملاحظة للمحل</label><input data-in="rq" data-f="n" value="${esc(d.n)}" placeholder="مثال: نوعية أوروبية، التسليم غداً"></div>
    <div class="row end" id="rq-btns" style="margin-top:10px">${rqBtns(d)}</div></section>
+  ${ptSentBox()}
   ${h.length?`<section class="sec"><h2>الأسعار التي وصلتني</h2><div class="list">${h.map((r,i)=>`<button type="button" class="li" data-act="rqView" data-i="${i}"><span class="t"><b>${esc(r.j||'طلب مواد')}</b><small>${esc(r.s||'')} · عرض رقم ${num(r.no)} · ${fdate(r.d)}</small></span><span class="v"><b class="num">${fmt(r.tot)}</b><small>${esc(r.cur||'')}</small></span></button>`).join('')}</div></section>`:''}
   ${curRole()==='buyer'?'<p class="mute c-foot"><button type="button" class="lnk" data-act="roleSwitch">أنا صاحب المحل</button></p>':'<p class="mute c-foot"><a href="#more">رجوع إلى المحل</a></p>'}`};
-const rqBtns=d=>`${d.L.length?'<button type="button" class="btn bad" data-act="rqClear">تفريغ</button>':''}<button type="button" class="btn pri" data-act="rqSend">إرسال الطلب للمحل عبر واتساب</button>`;
+const rqBtns=d=>`${d.L.length?'<button type="button" class="btn bad" data-act="rqClear">تفريغ</button>':''}${ptMine()?'<button type="button" class="btn" data-act="rqSend">عبر واتساب</button><button type="button" class="btn pri" data-act="ptSend">إرسال الطلب للمحل مباشرة</button>':'<button type="button" class="btn pri" data-act="rqSend">إرسال الطلب للمحل عبر واتساب</button>'}`;
 const units_=()=>M.itemList.map(x=>x.u).filter(Boolean);
 function rqLines(d){if(!d.L.length)return '<div class="empty">لم تضف مواد بعد</div>';const L=olList(),pr=!!L&&L.lv!=='n';
   return `<div class="list">${d.L.map((l,i)=>`<div class="li"><span class="t"><b>${esc(l[0])}</b>${pr?`<small class="num" data-lt="${i}">${rqLt(L,l)}</small>`:''}</span><span class="pin" style="width:92px"><input data-in="rqq" data-i="${i}" inputmode="decimal" value="${esc(plain(l[1]))}" aria-label="الكمية"></span><small style="width:46px">${esc(l[2])}</small><button type="button" class="btn ic sm" data-act="rqDel" data-i="${i}" aria-label="حذف">✕</button></div>`).join('')}</div>${pr?`<div id="rq-tot">${rqTot(d,L)}</div>`:''}`}
@@ -58,7 +59,7 @@ function inReq(r){const L=(r.L||[]).filter(l=>Array.isArray(l)&&l[0]);
    <div class="row end" style="margin-top:12px"><button type="button" class="btn pri" id="rq-price">تسعير الطلب</button></div>`);
   $('#rq-price',m).onclick=()=>{m.close();priceReq({...r,L})}}
 async function priceReq(r){const lv=['r','w','j'].includes(r.lv)?r.lv:'j';
-  const pn=waNum(r.ph||'');let p=pn&&M.partyList.find(x=>x.ph&&waNum(x.ph)===pn);
+  const pn=waNum(r.ph||'');let p=(r.pid&&M.parties[r.pid])||(pn&&M.partyList.find(x=>x.ph&&waNum(x.ph)===pn));
   if(!p&&r.w)p=M.partyList.find(x=>norm(x.n)===norm(r.w));
   const ops=[];if(!p){p={id:uid(),n:r.w||((lv==='r'?'زبون ':'ورشة ')+(r.ph||'')),ty:lv==='r'?'c':'w',lv:'',ph:r.ph||'',addr:'',note:'من طلب مواد',b0:0,del:false,at:Date.now()};ops.push(['ppl',p.id,p])}
   let j=null;if(r.j&&p.ty==='w'){j=M.jobList.find(x=>x.pid===p.id&&norm(x.n)===norm(r.j)&&x.st!=='closed');
@@ -73,6 +74,7 @@ async function priceReq(r){const lv=['r','w','j'].includes(r.lv)?r.lv:'j';
 async function sendQuote(t){const p=M.parties[t.pid],j=M.jobs[t.jid],ph=(t.rq&&t.rq.ph)||(p&&p.ph)||'';
   const o={v:1,t:'q',id:t.rq&&t.rq.id||t.id,no:t.no,s:M.set.name||DEF.name,sp:shopPhone(),cur:cur(),d:dstr(),j:(t.rq&&t.rq.j)||(j&&j.n)||'',w:(p&&p.n)||'',
     L:(t.L||[]).map(l=>[l.n,r3(num(l.q)),l.u||'',r2(num(l.p))]),disc:r2(num(t.disc)),tot:r2(num(t.tot)),n:t.note||''};
+  const viaPt=await ptQuote(t,o);if(viaPt)toast('✓ وصل التسعير إلى رابط حساب الورشة');
   const link=APP_URL+'#in='+await packObj(o);
   const txt=[`*${o.s}*`,`تسعير طلب المواد${o.j?' — '+o.j:''} (عرض رقم ${o.no})`,'—————',...o.L.map(l=>`• ${l[0]}: ${fq(l[1])} ${l[2]} × ${fmt(l[3])} = ${fmt(l[1]*l[3])}`),'—————',o.disc?`الخصم: ${fmt(o.disc)}`:'',`*الإجمالي: ${fmt(o.tot)} ${o.cur}*`,'','للموافقة أو التعديل افتح الرابط:',link].filter(x=>x!=='').join('\n');
   if(!ph)return copy(txt).then(()=>toast('لا رقم للورشة: نُسخ التسعير، ألصقه في المحادثة'));
@@ -116,7 +118,7 @@ const REQ_ACT={
 const REQ_IN={rq:e=>{const d=reqDraft();d[e.dataset.f]=e.value;saveReq(d)},rqq:e=>{const d=reqDraft(),i=+e.dataset.i,l=d.L[i];if(l){l[1]=num(e.value);saveReq(d);rqTotUpd(d,i)}}};
 
 /* من يستعمل هذا الجهاز: صاحب المحل أم ورشة/زبون */
-const ROLEK='kh:role',BUYV=['order','reply'];
+const ROLEK='kh:role',BUYV=['order','reply','acct'];
 function curRole(){let r=LS.get(ROLEK,null);if(!r&&(M.itemList.length||(M.all||[]).length)){r='shop';LS.set(ROLEK,r)}return r}
 const setRole=r=>LS.set(ROLEK,r);
 V.role=()=>`<div class="role-pick"><h1>أهلاً بك في<br><span class="gold-t">${esc(M.set.name||DEF.name)}</span></h1><p class="mute">من يستعمل هذا الجوال؟</p>

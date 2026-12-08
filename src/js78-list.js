@@ -9,7 +9,8 @@ const olF=()=>ui.f.ol||(ui.f.ol={q:'',c:-1});
 const olTel=v=>toLat(String(v??'')).slice(0,24).replace(/[^\d+]/g,'');
 function cleanShop(o){if(!o||typeof o!=='object'||o.v!==1||o.t!=='o')return null;const s=(v,n)=>String(v??'').slice(0,n).trim();
   const k=typeof o.k==='string'&&/^[A-Za-z0-9_-]{43}$/.test(o.k)&&typeof o.h==='string'&&/^[A-Za-z0-9_-]{22}$/.test(o.h);
-  return {v:1,t:'o',s:s(o.s,120),sp:olTel(o.sp),cur:s(o.cur,12),k:k?o.k:'',h:k?o.h:'',lv:OL_LV.includes(o.lv)?o.lv:'j',at:num(o.at)}}
+  const pt=k&&typeof o.pt==='string'&&/^[A-Za-z0-9_-]{43}$/.test(o.pt)?o.pt:'';
+  return {v:1,t:'o',s:s(o.s,120),sp:olTel(o.sp),cur:s(o.cur,12),k:k?o.k:'',h:k?o.h:'',lv:OL_LV.includes(o.lv)?o.lv:'j',pt,at:num(o.at)}}
 /* المحل الذي تطلب منه هذه الورشة: من آخر رابط فتحته، وإلا محل البرنامج؛ وجوال المحل يرى صفحته هو (للتجربة) */
 function ordShop(){if(curRole()==='shop')return {s:M.set.name||DEF.name,sp:shopPhone(),cur:cur(),k:'',h:'',lv:'j',own:1};
   const o=cleanShop(LS.get(SHOPK,null))||{k:'',h:'',lv:'j'};return {...o,s:o.s||DEF.name,sp:o.sp||DEF.phone,cur:o.cur||DEF.cur}}
@@ -31,15 +32,15 @@ let olKQ=Promise.resolve();const olKeysQ=lv=>(olKQ=olKQ.catch(()=>{}).then(()=>o
 async function olSk(o){if(OL.skp!==o.pk){OL.sk=await crypto.subtle.importKey('jwk',o.sk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);OL.skp=o.pk}return OL.sk}
 async function olZip(b,un){return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(un?new DecompressionStream('deflate-raw'):new CompressionStream('deflate-raw'))).arrayBuffer())}
 /* السجل: تشفير( المفتاح العام 65 بايت + التوقيع 64 بايت + [ضغط؟ 1 بايت + القائمة] ) */
-async function olSeal(data,key,sk,pub){const raw=TE.encode(JSON.stringify(data));let z=raw,c=0;
+async function olSeal(data,key,sk,pub,ad=OL_AD){const raw=TE.encode(JSON.stringify(data));let z=raw,c=0;
   if(typeof CompressionStream==='function')try{z=await olZip(raw);c=1}catch(e){z=raw;c=0}
   const body=new Uint8Array(1+z.length);body[0]=c;body.set(z,1);
   const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},sk,body));
   const pt=new Uint8Array(pub.length+sig.length+body.length);pt.set(pub);pt.set(sig,pub.length);pt.set(body,pub.length+sig.length);
-  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:OL_AD},key,pt));
+  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:ad},key,pt));
   const a=new Uint8Array(12+ct.length);a.set(iv);a.set(ct,12);return b64u(a)}
-async function olOpen(v,key,h){const a=ub64u(v);
-  const pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12),additionalData:OL_AD},key,a.slice(12)));
+async function olOpen(v,key,h,ad=OL_AD){const a=ub64u(v);
+  const pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12),additionalData:ad},key,a.slice(12)));
   const pub=pt.slice(0,65),sig=pt.slice(65,129),body=pt.slice(129);
   if(b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',pub))).slice(0,22)!==h)throw {code:'sig'};
   const pk=await crypto.subtle.importKey('raw',pub,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);

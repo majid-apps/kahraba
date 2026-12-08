@@ -11,7 +11,7 @@ function barsHtml(from,to,days){const n=Math.round((pdate(to)-pdate(from))/864e5
   const td=dstr();return `<div class="bars" role="img" aria-label="المبيعات اليومية">${ds.map(([d,v])=>`<div class="${d===td?'td':''}" title="${fdate(d)}: ${fmt(v)}"><i>${v&&n<=16?short(v):''}</i><span style="height:${mx?Math.max(1,v/mx*100):0}%"></span><em>${n<=16||+d.slice(8)%5===1?+d.slice(8):''}</em></div>`).join('')}</div>`}
 const hbars=(rows,fmtv=fmt)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(([l,v])=>`<div class="hbar"><span>${esc(l)}</span><span class="b"><i style="width:${Math.max(0,v)/mx*100}%"></i></span><b class="num">${fmtv(v)}</b></div>`).join('')};
 const navIcon=v=>{const s=$(`#nav a[data-v="${v}"] svg`);return s?s.outerHTML:''};
-function banner(){if(S.mode==='view')return '';let h=ui.view==='home'?newsBox():'';
+function banner(){if(S.mode==='view')return '';let h=(ui.view==='home'?newsBox():'')+ptBanner();
   if(S.mode==='local'&&!SY.on)h+=SY.ok?`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. <a href="#settings">شغّل المزامنة</a> لتُحفظ على السيرفر مشفّرة وتعمل من أكثر من جوال.</div>`:`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
   if(SY.on&&SY.err&&SY.err!=='net'&&SY.err!=='rate')h+=`<div class="banner bad">المزامنة متوقفة: ${esc(syErrTxt(SY.err))}.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
@@ -137,6 +137,7 @@ function partyView(id){const p=M.parties[id],b=r2(M.bal[id]||0),jobs=p.ty==='w'?
    ${p.ty==='s'?`<button type="button" class="btn" data-act="new" data-k="buy" data-pid="${sid}">فاتورة شراء</button><button type="button" class="btn" data-act="new" data-k="po" data-pid="${sid}">طلبية</button>`:''}
    ${p.ty!=='s'?`<button type="button" class="btn" data-act="vch" data-k="pay" data-pid="${sid}">إرجاع مبلغ له</button>`:`<button type="button" class="btn" data-act="vch" data-k="rcpt" data-pid="${sid}">قبض منه</button>`}
    <button type="button" class="btn" data-act="stmtShare" data-id="${sid}">كشف حساب / تذكير</button>
+   ${p.ty!=='s'&&S.mode==='local'?`<button type="button" class="btn" data-act="ptShare" data-id="${sid}">🔗 رابط حسابه${ptTok(id)?' ✓':''}</button>`:''}
    <button type="button" class="btn" data-act="partyEdit" data-id="${sid}">تعديل</button></div>
   ${jobs.length?`<section class="sec"><h2>مشاريع الورشة</h2><div class="list">${jobs.map(jobLi).join('')}</div></section>`:''}
   <section class="sec"><h2>كشف الحساب</h2>${stmtTable(id)}</section>`}

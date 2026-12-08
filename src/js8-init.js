@@ -113,7 +113,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Enter'&&e.target.matches&&e.target.matches('.ln input')){e.preventDefault();const q=$('#ed-q');q&&q.focus()}});
 
 /* ---------- التنقل والعرض ---------- */
-const VIEWS=['order','reply','home','sell','jobs','items','people','buy','docs','cash','orders','reports','settings','more'];
+const VIEWS=['order','reply','acct','home','sell','jobs','items','people','buy','docs','cash','orders','reports','settings','more'];
 const NARROW=['home','sell','jobs','items'];
 function go(v,keep){ui.keep=!!keep;if(location.hash.slice(1)===v)route();else location.hash=v}
 function route(){let h=location.hash.slice(1)||'home';if(h.startsWith('in=')){openIncoming(h.slice(3));return}if(h.startsWith('order=')){openShopLink(h.slice(6));return}
