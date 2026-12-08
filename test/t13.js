@@ -28,6 +28,9 @@ console.log('data:',JSON.stringify(N),'| load',genMs,'ms | size',await p.evaluat
 await time('recalculate everything (calc)',()=>{const a=performance.now();__T.calc();return performance.now()-a});
 for(const v of ['home','items','people','docs','reports','jobs','cash','orders','buy'])
   await time('open screen: '+v,v=>{const a=performance.now();__T.go(v);__T.render();return performance.now()-a},v);
+await p.evaluate(()=>{location.hash='reports'});await p.waitForTimeout(400);
+for(const tab of ['sum','items','acc','reo'])
+  await time('reports tab (first time): '+tab,tab=>{const a=performance.now();__T.ui.f.rep={p:'year',from:__T.dstr(),to:__T.dstr(),tab};__T.render();return performance.now()-a},tab);
 await time('open sale screen',()=>{const a=performance.now();__T.ui.ed=null;__T.go('sell');__T.render();return performance.now()-a});
 await p.evaluate(()=>{__T.go('sell')});await p.waitForTimeout(200);
 {const a=Date.now();await p.fill('#ed-q','مادة 1234');await p.waitForFunction(()=>document.querySelectorAll('#ed-res .ri').length>0);console.log('type search in sale'.padEnd(34),String(Date.now()-a).padStart(6),'ms')}

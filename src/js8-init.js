@@ -23,7 +23,7 @@ const ACT={...REQ_ACT,
   partyEdit:a=>editParty(a.dataset.id,{},()=>render()),
   stmtShare:a=>stmtShare(a.dataset.id),
   seg:a=>{const n=a.dataset.n,v=a.dataset.v;if(n==='lv')return setLv(v);
-    if(n==='jst')ui.f.jobs.st=v;else if(n==='iflt'){ui.f.items.flt=v;ui.f.items.lim=150}else if(n==='pty')ui.f.people.ty=v;else if(n==='rp')ui.f.rep.p=v;render()},
+    if(n==='jst')ui.f.jobs.st=v;else if(n==='iflt'){ui.f.items.flt=v;ui.f.items.lim=150}else if(n==='pty')ui.f.people.ty=v;else if(REPSEG[n])ui.f.rep[REPSEG[n]]=v;render()},
   add:a=>addItem(a.dataset.id),
   edcat:a=>{ui.ed.cat=ui.ed.cat===a.dataset.v?'':a.dataset.v;$('#ed-res').innerHTML=resHtml()},
   addSvc:()=>{ui.ed.L.push({i:null,n:'أجور تمديد',u:'',q:1,p:0,c:0,svc:1,man:1});drawLines();const i=ui.ed.L.length-1;const p=$(`input[data-in=p][data-i="${i}"]`);if(p){p.focus();p.select()}},

@@ -171,7 +171,7 @@ V.cash=()=>{const f=ui.f.cash||(ui.f.cash={d:dstr()});const d=f.d;
 
 V.orders=()=>{const low=lowItems();
   return `${banner()}<div class="head"><h1>الطلبيات</h1></div>
-  <section><div class="row sp" style="margin-bottom:8px"><h2>مواد ناقصة (${low.length})</h2>${low.length?'<button type="button" class="btn pri" data-act="poLow">طلبية بالنواقص</button>':''}</div>
+  <section><div class="row sp" style="margin-bottom:8px"><h2>مواد ناقصة (${low.length})</h2><div class="row">${low.length?'<button type="button" class="btn pri" data-act="poLow">طلبية بالنواقص</button>':''}<button type="button" class="btn" data-act="reoGo">اقتراح حسب سرعة البيع</button></div></div>
   <p class="mute" style="margin-top:0">المواد التي وصل مخزونها إلى «الحد الأدنى» أو أقل. الكمية المقترحة تعيدها إلى ضعف الحد الأدنى.</p>
   ${low.length?`<div class="scroll"><table><thead><tr><th>المادة</th><th class="n">المخزون</th><th class="n">الحد الأدنى</th><th class="n">المقترح</th></tr></thead><tbody>${low.map(it=>`<tr class="click" data-act="item" data-id="${esc(it.id)}"><td>${esc(it.n)}<br><small class="mute">${esc(it.c||'')}</small></td><td class="n ${(M.stock[it.id]||0)<=0?'neg':'owe'}">${fq(M.stock[it.id]||0)}</td><td class="n">${fq(it.min)}</td><td class="n"><b>${fq(sugg(it))}</b> ${esc(it.u||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا نواقص. حدّد «الحد الأدنى» للمواد المهمة من شاشة المواد.</div>'}</section>
   <section class="sec"><div class="row sp" style="margin-bottom:8px"><h2>طلبيات الموردين</h2><button type="button" class="btn" data-act="new" data-k="po">+ طلبية</button></div>${txList(M.all.filter(t=>t.k==='po'&&!t.void).slice(0,40),'لا طلبيات بعد')}</section>
@@ -180,31 +180,35 @@ V.orders=()=>{const low=lowItems();
 function range(f){const t=dstr();switch(f.p){case 'today':return [t,t];case 'yday':{const y=addDays(t,-1);return [y,y]}case 'week':return [addDays(t,-6),t];
   case 'month':return [t.slice(0,8)+'01',t];case 'lmonth':{const d=pdate(t);return [dstr(new Date(d.getFullYear(),d.getMonth()-1,1)),dstr(new Date(d.getFullYear(),d.getMonth(),0))]}
   case 'year':return [t.slice(0,5)+'01-01',t];default:return [f.from||t,f.to||t]}}
-V.reports=()=>{const f=ui.f.rep||(ui.f.rep={p:'month',from:dstr(),to:dstr()});const [from,to]=range(f),a=agg(from,to);
+V.reports=()=>{const f=ui.f.rep||(ui.f.rep={p:'month',from:dstr(),to:dstr()});const tab=REP_TABS.some(x=>x[0]===f.tab)?f.tab:'sum';const [from,to]=range(f);
+  const per=tab==='reo'?'':`<div class="row" style="margin-bottom:8px"><div class="seg">${seg('rp',[['today','اليوم'],['yday','أمس'],['week','7 أيام'],['month','هذا الشهر'],['lmonth','الشهر الماضي'],['year','هذه السنة'],['custom','مخصص']],f.p)}</div>
+  ${f.p==='custom'?`<input type="date" data-in="rfrom" value="${f.from}" style="max-width:170px" aria-label="من"><input type="date" data-in="rto" value="${f.to}" style="max-width:170px" aria-label="إلى">`:''}</div>`;
+  return `<div class="head"><h1>التقارير</h1>${tab==='sum'?'<button type="button" class="btn" data-act="repShare">مشاركة الملخص</button>':''}</div>
+  <div class="seg rtabs" style="margin-bottom:10px">${seg('rpt',REP_TABS,tab)}</div>${per}
+  ${tab==='items'?repItems(from,to,f):tab==='acc'?repAcc(from,to,f):tab==='reo'?repReo(f):repSum(from,to,f)}`};
+/* الملخص: الأرقام الرئيسية مع المقارنة بالفترة السابقة (prevRange في js4b-rep.js) */
+function repSum(from,to,f){const a=agg(from,to),[pf,pt]=prevRange(f.p,from,to),b=agg(pf,pt);
   const cs=Object.entries(a.cat).sort((x,y)=>y[1].v-x[1].v),its=Object.values(a.item).sort((x,y)=>y.v-x.v).slice(0,20),ex=Object.entries(a.expc).sort((x,y)=>y[1]-x[1]);
   const debt=M.partyList.filter(p=>(M.bal[p.id]||0)>0.009).sort((x,y)=>M.bal[y.id]-M.bal[x.id]).slice(0,10);
   const cred=M.partyList.filter(p=>(M.bal[p.id]||0)<-0.009).sort((x,y)=>M.bal[x.id]-M.bal[y.id]).slice(0,10);
   let sv=0,sr=0;for(const it of M.itemList){const s=Math.max(0,M.stock[it.id]||0);sv+=s*costOf(it);sr+=s*priceOf(it,'r')}
   const pli=p=>`<button type="button" class="li" data-act="party" data-id="${esc(p.id)}"><span class="t"><b>${esc(p.n)}</b><small>${PT[p.ty]}</small></span><span class="v">${balTag(p.id)}</span></button>`;
-  return `<div class="head"><h1>التقارير</h1><button type="button" class="btn" data-act="repShare">مشاركة الملخص</button></div>
-  <div class="row" style="margin-bottom:8px"><div class="seg">${seg('rp',[['today','اليوم'],['yday','أمس'],['week','7 أيام'],['month','هذا الشهر'],['lmonth','الشهر الماضي'],['year','هذه السنة'],['custom','مخصص']],f.p)}</div>
-  ${f.p==='custom'?`<input type="date" data-in="rfrom" value="${f.from}" style="max-width:170px" aria-label="من"><input type="date" data-in="rto" value="${f.to}" style="max-width:170px" aria-label="إلى">`:''}</div>
-  <p class="mute" style="margin-top:0">من ${fdate(from)} إلى ${fdate(to)}</p>
-  <div class="kpis"><div class="kpi hi"><small>صافي المبيعات</small><b class="num">${fmt(a.rev)}</b><small>${a.cnt} فاتورة وصرف</small></div>
+  return `<p class="mute" style="margin-top:0">من ${fdate(from)} إلى ${fdate(to)} · المقارنة مع ${fdate(pf)}${pf!==pt?' – '+fdate(pt):''}</p>
+  <div class="kpis"><div class="kpi hi"><small>صافي المبيعات</small><b class="num">${sgn(a.rev)}</b><small>${a.cnt} فاتورة وصرف${cmpTag(a.rev,b.rev)}</small></div>
    <div class="kpi"><small>كلفة البضاعة المباعة</small><b class="num">${fmt(a.cogs)}</b></div>
-   <div class="kpi"><small>الربح الإجمالي</small><b class="num pos">${fmt(a.gp)}</b><small>هامش ${a.rev?Math.round(a.gp/a.rev*100):0}%</small></div>
+   <div class="kpi"><small>الربح الإجمالي</small><b class="num ${a.gp<0?'neg':'pos'}">${sgn(a.gp)}</b><small>هامش ${a.rev?Math.round(a.gp/a.rev*100):0}%${cmpTag(a.gp,b.gp)}</small></div>
    <div class="kpi"><small>المصاريف</small><b class="num neg">${fmt(a.exp)}</b></div>
-   ${a.adj?`<div class="kpi"><small>فروق الجرد</small><b class="num ${a.adj<0?'neg':'pos'}">${a.adj>0?'+':''}${fmt(a.adj)}</b><small>${a.adj<0?'عجز':'زيادة'} بسعر الكلفة · ${a.adjn===1?'جرد واحد':a.adjn===2?'جردان':a.adjn+' جرد'}</small></div>`:''}
-   <div class="kpi"><small>صافي الربح</small><b class="num ${a.net<0?'neg':''}">${fmt(a.net)}</b></div>
+   ${a.adj?`<div class="kpi"><small>فروق الجرد</small><b class="num ${a.adj<0?'neg':'pos'}">${sgn(a.adj,(a.adj>0?'+':'')+fmt(a.adj))}</b><small>${a.adj<0?'عجز':'زيادة'} بسعر الكلفة · ${a.adjn===1?'جرد واحد':a.adjn===2?'جردان':a.adjn+' جرد'}</small></div>`:''}
+   <div class="kpi"><small>صافي الربح</small><b class="num ${a.net<0?'neg':''}">${sgn(a.net)}</b>${(x=>x?`<small>${x}</small>`:'')(cmpTag(a.net,b.net,''))}</div>
    <div class="kpi"><small>المرتجعات</small><b class="num">${fmt(a.ret)}</b>${a.disc?`<small>خصومات ${fmt(a.disc)}</small>`:''}</div></div>
   <div class="two sec"><section><h2>حسب نوع البيع</h2>${hbars([['مفرق',a.ch.r||0],['جملة',a.ch.w||0],['ورشات',a.ch.j||0]])}</section>
    <section><h2>المصاريف</h2>${ex.length?hbars(ex):'<div class="empty">لا مصاريف</div>'}</section></div>
   ${(()=>{const b=barsHtml(from,to,a.days);return b?`<section class="sec"><h2>المبيعات اليومية</h2>${b}</section>`:''})()}
-  <section class="sec"><h2>حسب التصنيف</h2>${cs.length?`<div class="scroll"><table><thead><tr><th>التصنيف</th><th class="n">المبيعات</th><th class="n">الربح</th><th class="n">النسبة</th></tr></thead><tbody>${cs.map(([c,v])=>`<tr><td>${esc(c)}</td><td class="n">${fmt(v.v)}</td><td class="n">${fmt(v.p)}</td><td class="n">${a.rev?Math.round(v.v/a.rev*100):0}%</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا مبيعات في هذه الفترة</div>'}</section>
-  <section class="sec"><h2>أكثر المواد مبيعاً</h2>${its.length?`<div class="scroll"><table><thead><tr><th>المادة</th><th class="n">الكمية</th><th class="n">المبيعات</th><th class="n">الربح</th></tr></thead><tbody>${its.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${fq(r.q)} <small>${esc(r.u||'')}</small></td><td class="n">${fmt(r.v)}</td><td class="n">${fmt(r.p)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا مبيعات في هذه الفترة</div>'}</section>
+  <section class="sec"><h2>حسب التصنيف</h2>${cs.length?`<div class="scroll"><table><thead><tr><th>التصنيف</th><th class="n">المبيعات</th><th class="n">الربح</th><th class="n">النسبة</th></tr></thead><tbody>${cs.map(([c,v])=>`<tr><td>${esc(c)}</td><td class="n">${sgn(v.v)}</td><td class="n">${sgn(v.p)}</td><td class="n">${a.rev?Math.round(v.v/a.rev*100):0}%</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا مبيعات في هذه الفترة</div>'}</section>
+  <section class="sec"><h2>أكثر المواد مبيعاً</h2>${its.length?`<div class="scroll"><table><thead><tr><th>المادة</th><th class="n">الكمية</th><th class="n">المبيعات</th><th class="n">الربح</th></tr></thead><tbody>${its.map(r=>`<tr><td>${esc(r.n)}</td><td class="n">${fq(r.q)} <small>${esc(r.u||'')}</small></td><td class="n">${sgn(r.v)}</td><td class="n">${sgn(r.p)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا مبيعات في هذه الفترة</div>'}</section>
   <div class="kpis sec"><div class="kpi"><small>قيمة المخزون بالكلفة</small><b class="num">${fmt(sv)}</b></div><div class="kpi"><small>قيمة المخزون بسعر المفرق</small><b class="num">${fmt(sr)}</b></div><div class="kpi"><small>في الصندوق</small><b class="num">${fmt(M.cash)}</b></div>${M.bankUsed?`<div class="kpi"><small>في المحفظة</small><b class="num">${fmt(M.bank)}</b></div>`:''}</div>
   <div class="two sec"><section><h2>أكبر الديون لنا</h2>${debt.length?`<div class="list">${debt.map(pli).join('')}</div>`:'<div class="empty">لا ديون</div>'}</section>
-   <section><h2>ما علينا للآخرين</h2>${cred.length?`<div class="list">${cred.map(pli).join('')}</div>`:'<div class="empty">لا شيء</div>'}</section></div>`};
+   <section><h2>ما علينا للآخرين</h2>${cred.length?`<div class="list">${cred.map(pli).join('')}</div>`:'<div class="empty">لا شيء</div>'}</section></div>`}
 
 V.more=()=>`${banner()}<div class="head"><h1>المزيد</h1></div><div class="tiles">${[['people','الحسابات','الزبائن والورشات والموردون'],['buy','المشتريات','فواتير الشراء والمرتجعات'],['docs','الفواتير','سجل كل الفواتير والسندات'],['cash','الصندوق','المصاريف والقبض وإقفال اليوم'],['orders','الطلبيات','النواقص وعروض الأسعار'],['reports','التقارير','الأرباح والمبيعات والديون'],['settings','الإعدادات','بيانات المحل والنسخ الاحتياطي']].map(([v,t,d])=>`<a class="tile" href="#${v}">${navIcon(v)}<b>${t}</b><small class="mute">${d}</small></a>`).join('')}</div>
   <section class="sec panel"><h2>طلبات المواد من الورشات</h2><p class="mute" style="margin:6px 0 10px">أرسل للورشة أو الزبون رابط الطلب: يختار المواد من قائمة موادك بأسعارها ويرى المجموع، ثم يرسلها لك على واتساب، فتفتح الرابط هنا ويتحول إلى عرض سعر تراجعه وتعيده له مسعّراً.</p>
