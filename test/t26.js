@@ -1,7 +1,7 @@
-// لصق نص الفاتورة من برامج الذكاء الاصطناعي (ChatGPT، Gemini…): جداول بعناوين أو بلا عناوين، وقوائم مرقّمة وعريض، وكلام قبل المواد وبعدها،
+// لصق نص الفاتورة من برامج الذكاء الاصطناعي (Gemini، DeepSeek، ChatGPT…): جداول بعناوين أو بلا عناوين، وقوائم مرقّمة وعريض، وكلام قبل المواد وبعدها،
 // وزر نسخ الطلب الجاهز، والإضافة وحدها عند اللصق. لا يخرج أي طلب إلى الإنترنت.
 const {chromium}=require('playwright');const {harness,D}=require('./h.js');
-const SAMPLES=[...require('./ai/samples1.js'),...require('./ai/samples2.js')];
+const SAMPLES=[...require('./ai/samples1.js'),...require('./ai/samples2.js'),...require('./ai/samples3.js')];
 (async()=>{const U=harness();const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
 const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.grantPermissions(['clipboard-read','clipboard-write']);
@@ -14,7 +14,7 @@ chk('prose lines are not items',await p.evaluate(()=>['إليك المواد ا�
 // ب) شاشة الإضافة مع مواد المحل
 await p.evaluate(()=>{const ops=[];let n=0;const at=Date.now();for(const [c,u,names,u2,f2] of __T.STARTER)for(const nm of names.split(';')){const id='s'+(n++);ops.push(['cat',id,{id,n:nm,c,u,u2:u2||'',f2:f2||0,k:'',usd:false,cost:0,pr:0,pw:0,pj:0,q0:0,min:0,del:false,at}])}__T.putMany(ops,true)});
 await p.evaluate(()=>{location.hash='#items'});await p.waitForTimeout(300);await p.evaluate(()=>__T.scanSheet());await p.waitForTimeout(200);
-chk('paste box says it takes text from ChatGPT or Gemini',await p.$eval('#sc-tx',e=>/ChatGPT أو Gemini/.test(e.placeholder)),true);
+chk('paste box and copy link name Gemini and DeepSeek (they work in Syria)',await p.evaluate(()=>[/Gemini أو DeepSeek/.test(document.querySelector('#sc-tx').placeholder),document.querySelector('#sc-aip').textContent,/ChatGPT/.test(document.querySelector('.sc-tx').outerHTML)]),[true,'📋 نسخ طلب جاهز لـGemini أو DeepSeek',false]);
 // زر نسخ الطلب: الطلب الجاهز في الحافظة، والشرح في الحالة
 await p.click('#sc-aip');await p.waitForTimeout(200);
 chk('copy prompt: prompt in the clipboard, next steps shown',[await p.evaluate(async()=>(await navigator.clipboard.readText())===__T.SC_AIPROMPT),/الصقه مع صورة الفاتورة/.test(await p.$eval('#sc-st',e=>e.textContent))],[true,true]);

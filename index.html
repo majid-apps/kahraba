@@ -298,7 +298,7 @@ body.solo .sync{display:none}
 <div id="print"></div>
 <script>
 (()=>{'use strict';
-const BUILD="8/12 14:45";
+const BUILD="8/12 14:49";
 /* ---------- أدوات عامة ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -1692,7 +1692,7 @@ function scParseLines(text,mode,conf){const out=[];let pend=null,pendC=null;
     for(const P of parts){const L=scLine(P,mode);const n=scName(L.nm);if(!n||!/\p{L}{2}/u.test(n))continue;L.n=n;L.mode=mode;L.src=raw.trim();if(lc!=null)L.c=lc;out.push(L)}}
   return out}
 
-/* ---------- نص منسوخ من برامج الذكاء الاصطناعي (ChatGPT، Gemini…) ---------- */
+/* ---------- نص منسوخ من برامج الذكاء الاصطناعي (Gemini، DeepSeek…) ---------- */
 // جدول Markdown (|) أو جدول منسوخ (Tab) بعناوين أعمدة أو بلا عناوين، وقوائم مرقّمة وعريض، وكلام قبل المواد وبعدها
 const SC_COL=(()=>{const m={},a=(r,ws)=>{for(const w of ws.split(' '))m[norm(w)]=r};
   a('n','المادة المواد الصنف الأصناف البيان الاسم اسم الوصف item items description name product');a('b','الماركة ماركة النوع نوع الموديل موديل brand type model');
@@ -1705,7 +1705,10 @@ const scColRole=c=>{const ws=norm(c).split(/[^\p{L}\d#]+/u),rs=ws.map(w=>SC_COL[
 const scCells=l=>{const s=l.trim();if(s.includes('\t'))return s.split('\t').map(x=>x.trim());
   return (s.match(/\|/g)||[]).length>=2?s.replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim()):null};
 // تنسيق Markdown: عريض، عناوين، علامات القوائم (- • 1. 1))
-const scMd=l=>String(l).replace(SC_BIDI,'').replace(/\*\*|__|`+/g,'').replace(/(^|\s)\*(?=\S)|(?<=\S)\*(?=\s|$)/g,'$1')
+// رموز LaTeX في الحساب كما يكتبها DeepSeek وGemini: \( 4 \times 40,000 \) و$…$ و\text{ل.س}
+const scTex=l=>/\\[a-z]+|\\[()[\]]/i.test(l)?l.replace(/\\(?:times|cdot)(?![a-z])/gi,'×').replace(/\\text(?:bf|rm)?\{([^}]*)\}/gi,'$1')
+  .replace(/\\[()[\]]|\\[,;!: ]|\$+/g,' ').replace(/\\[a-z]+/gi,' '):l;
+const scMd=l=>scTex(String(l).replace(SC_BIDI,'')).replace(/\*\*|__|`+/g,'').replace(/(^|\s)\*(?=\S)|(?<=\S)\*(?=\s|$)/g,'$1')
   .replace(/^\s*(?:>\s*|#{1,6}\s+)/,'').replace(/^\s*(?:[-*•·▪◦➤✓✔]|\d{1,3}[.)](?!\d)|\(\d{1,3}\))\s*/,'');
 // «؟» أو «غير واضح»: السطر يُعرض غير محدد للمراجعة (والطلب المنسوخ يطلب ذلك)
 const SC_UNS=/[?؟]|غير\s+(?:واضح|مقروء|مؤكد)/,SC_UNSG=/\(?\s*(?:غير\s+(?:واضح|مقروء|مؤكد)[ةه]?|[?؟]+)\s*\)?/g;
@@ -1739,7 +1742,8 @@ function scTabRow(c,R,raw){const uns=SC_UNS.test(raw),cl=x=>toLat(x).replace(/٫
   return {n,nm:[{i:0,t:n}],q,qh:!!q,u,p,t,F,ub:null,tri:!!(q&&p&&t&&Math.abs(q*p-t)<=Math.max(1,t*.006)),mode:'text',src:raw.trim(),unsure:uns}}
 function scParseText(text,mode,conf){if(mode!=='text')return scParseLines(text,mode,conf);
   const out=[];let R=null;
-  for(const raw of String(text||'').replace(/\r/g,'').split('\n')){const l=scMd(raw);if(!l.trim()){R=null;continue}
+  for(const raw of String(text||'').replace(/\r/g,'').split('\n')){if(/^\s*(?:```|~~~)/.test(raw))continue;   // كتلة كود، ولو بلغة: ```plaintext
+    const l=scMd(raw);if(!l.trim()){R=null;continue}
     const c=scCells(l);
     if(c){if(c.every(x=>!x||/^:?-{2,}:?$/.test(x)))continue;                // |---|:---:|
       const roles=c.map(scColRole);
@@ -1748,7 +1752,7 @@ function scParseText(text,mode,conf){if(mode!=='text')return scParseLines(text,m
     R=null;if(scProse(l))continue;
     const uns=SC_UNS.test(l);for(const L of scParseLines(l.replace(SC_UNSG,' '),'text')){if(uns)L.unsure=true;out.push(L)}}
   return out}
-// طلب جاهز يُنسخ إلى ChatGPT أو Gemini مع صورة الفاتورة، فيكتب المواد بالشكل الذي يُفهم هنا تماماً
+// طلب جاهز يُنسخ إلى Gemini أو DeepSeek (يعملان في سوريا بلا كاسر بروكسي) مع صورة الفاتورة، فيكتب المواد بالشكل الذي يُفهم هنا تماماً
 const SC_AIPROMPT=`اقرأ فاتورة شراء المواد الكهربائية في الصورة (مطبوعة أو مكتوبة بخط اليد).
 اكتب كل مادة في سطر واحد بهذا الشكل بالضبط، بلا جدول وبلا أي شرح:
 الاسم | العدد | الوحدة | سعر الوحدة | المجموع
@@ -2117,8 +2121,8 @@ function scanSheet(){
    <p class="mute sc-st" id="sc-st">${img?(aiKey()?'صوّر فاتورة المورد (مطبوعة أو بخط اليد) أو اختر صورتها، أو ':'صوّر فاتورة المورد المطبوعة أو اختر صورتها، أو '):''}اضغط 🎤 وقل لكل مادة: الاسم ثم العدد ثم السعر.</p>
    ${img?`<details id="sc-ai" class="sc-ai"${aiKey()?' hidden':aiBad(aiOwn())||aiBad(AI_DEF.k)?' open':''}>${scAiHtml()}</details>`:''}
    <details id="sc-picd" class="sc-picd" hidden><summary>📄 صورة الفاتورة <small class="mute">(اضغطها لتكبيرها)</small></summary><div id="sc-pics" class="sc-pics"></div></details>
-   <div class="sc-tx"><button type="button" class="lnk" id="sc-aip">📋 نسخ طلب جاهز لـChatGPT أو Gemini</button>
-     <textarea id="sc-tx" rows="2" placeholder="أو الصق هنا نص الفاتورة من ChatGPT أو Gemini، أو اكتب مادة في كل سطر، مثل: قاطع 16 أمبير عدد 10 بسعر 25000" aria-label="نص المواد"></textarea><button type="button" class="btn sm" id="sc-add">أضف للقائمة</button></div>
+   <div class="sc-tx"><button type="button" class="lnk" id="sc-aip">📋 نسخ طلب جاهز لـGemini أو DeepSeek</button>
+     <textarea id="sc-tx" rows="2" placeholder="أو الصق هنا نص الفاتورة من Gemini أو DeepSeek، أو اكتب مادة في كل سطر، مثل: قاطع 16 أمبير عدد 10 بسعر 25000" aria-label="نص المواد"></textarea><button type="button" class="btn sm" id="sc-add">أضف للقائمة</button></div>
    <div id="sc-rows" class="sc-rows"></div><datalist id="sc-ul">${units().map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
    <details id="sc-rawd" hidden><summary class="mute">النص الذي قُرئ</summary><pre id="sc-raw" class="sc-raw"></pre></details>
    <div class="sc-bar" id="sc-bar"></div>`,{wide:true,onClose:()=>{scStop();if(SC)for(const u of SC.urls)URL.revokeObjectURL(u);SC=null;scIX=null}});
@@ -2128,13 +2132,13 @@ function scanSheet(){
     if(SC.last)scImages(SC.last,true);else if(st)st.textContent='✓ فُعّلت قراءة خط اليد: صوّر الفاتورة أو اختر صورتها'});
   const fi=$('#sc-img input',m);if(fi)fi.onchange=()=>{const f=[...fi.files];fi.value='';scImages(f)};
   $('#sc-mic',m).onclick=()=>scMic();
-  // النص المكتوب أو الملصوق (من ChatGPT أو Gemini): «أضف للقائمة»، أو وحده عند لصق نص فيه مواد
+  // النص المكتوب أو الملصوق (من Gemini أو DeepSeek): «أضف للقائمة»، أو وحده عند لصق نص فيه مواد
   const addText=quiet=>{const t=$('#sc-tx',m),R=scParseText(t.value,'text').map(L=>scRow(L,'text')),n=scPutRows(R),w=R.filter(r=>r.weak).length;
     if(n){t.value='';$('#sc-st',m).textContent=`أُضيفت ${arN(n,['مادة واحدة','مادتان','مواد','مادة'])} إلى القائمة${w?` (${w===1?'واحدة':w} منها غير واضحة لم تُحدَّد)`:''}: راجع الأسماء والأعداد والأسعار، ثم اختر من الأسفل`}
     else if(t.value.trim()&&!quiet)toast('لم أفهم مادة في النص: اكتب الاسم ثم العدد ثم السعر','bad');return n};
   $('#sc-add',m).onclick=()=>addText();
   $('#sc-tx',m).addEventListener('paste',()=>setTimeout(()=>{const t=$('#sc-tx',m);if(t&&/\n/.test(t.value.trim()))addText(true)},0));
-  $('#sc-aip',m).onclick=async()=>{await copy(SC_AIPROMPT);$('#sc-st',m).textContent='نُسخ الطلب: افتح ChatGPT أو Gemini والصقه مع صورة الفاتورة، ثم انسخ جوابه كله والصقه في المربع هنا.'};
+  $('#sc-aip',m).onclick=async()=>{await copy(SC_AIPROMPT);$('#sc-st',m).textContent='نُسخ الطلب: افتح Gemini أو DeepSeek والصقه مع صورة الفاتورة، ثم انسخ جوابه كله والصقه في المربع هنا.'};
   $('#sc-bar',m).onclick=e=>{const b=e.target.closest('[data-sc]');if(b&&!b.disabled)scDo(b.dataset.sc)};
   const rows=$('#sc-rows',m),rowOf=el=>{const d=el.closest('.sc-row');return d?[d,SC.rows[+d.dataset.i]]:[]};
   rows.addEventListener('click',e=>{const x=e.target.closest('[data-f="x"]');if(!x)return;const [d,r]=rowOf(x);if(!r)return;r.del=1;d.remove();scBar()});
