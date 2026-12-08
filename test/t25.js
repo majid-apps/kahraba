@@ -1,7 +1,7 @@
 // عامل الخدمة والتحديث: خادم يحفظ الملفات 10 دقائق كما GitHub Pages (max-age=600 مع ETag).
 // فتح البرنامج يجلب أحدث صفحة فوراً، ودون إنترنت تظهر آخر صفحة وصلت، وفتح أيقونة لا يحل محل الصفحة، وعامل الخدمة الجديد لا يحفظ صفحة قديمة.
-const {chromium}=require('playwright');const {D}=require('./h.js');const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');const {execSync}=require('child_process');
-(async()=>{const ROOT=D+'test/srv-sw',APP=ROOT+'/kahraba';execSync(`rm -rf ${ROOT} && mkdir -p ${ROOT} && cp -r ${D}pwa ${APP}`);
+const {chromium}=require('playwright');const {D,blankKey}=require('./h.js');const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');const {execSync}=require('child_process');
+(async()=>{const ROOT=D+'test/srv-sw',APP=ROOT+'/kahraba';execSync(`rm -rf ${ROOT} && mkdir -p ${ROOT} && cp -r ${D}pwa ${APP}`);blankKey(APP+'/index.html');
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript','.webmanifest':'application/manifest+json','.png':'image/png','.woff2':'font/woff2'};
 const hits=[];
 const srv=http.createServer((q,s)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p.endsWith('/'))p+='index.html';const f=path.join(ROOT,p);

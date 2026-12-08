@@ -1,6 +1,6 @@
 // قراءة صورة الفاتورة بقارئ Tesseract الحقيقي (من vendor/tesseract عبر http محلي) + ذاكرة kh-ocr-1 والعمل دون إنترنت
-const {chromium}=require('playwright');const {harness,D}=require('./h.js');const fs=require('fs');const {spawn,execSync}=require('child_process');
-(async()=>{harness();const SRV=D+'test/srv';execSync(`rm -rf ${SRV} && cp -r ${D}pwa ${SRV} && cp ${D}test/harness.html ${SRV}/h.html && cp ${D}test/inv/*.png ${D}test/inv/*.jpg ${SRV}/`);
+const {chromium}=require('playwright');const {harness,D,blankKey}=require('./h.js');const fs=require('fs');const {spawn,execSync}=require('child_process');
+(async()=>{harness();const SRV=D+'test/srv';execSync(`rm -rf ${SRV} && cp -r ${D}pwa ${SRV} && cp ${D}test/harness.html ${SRV}/h.html && cp ${D}test/inv/*.png ${D}test/inv/*.jpg ${SRV}/`);blankKey(SRV+'/index.html');
 const srv=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1','--directory',SRV],{stdio:'ignore'});await new Promise(r=>setTimeout(r,800));
 const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
