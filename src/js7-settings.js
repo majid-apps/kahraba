@@ -1,6 +1,6 @@
 /* ---------- الإعدادات والنسخ الاحتياطي وأدوات المواد ---------- */
 V.settings=()=>{const s=M.set,v=x=>esc(x??'');
-  ui.after=async()=>{syPanel();const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
+  ui.after=async()=>{syPanel();aiPanel();const d=await CAP.desk;const box=$('#desk');if(!box||!d||!d.install)return;
     try{const st=await d.install.state();if(st==='available'){box.hidden=false;box.innerHTML='<h2>برنامج على الكمبيوتر</h2><p class="mute">ثبّته كبرنامج مستقل بنافذته وأيقونته على كمبيوتر المحل.</p><button type="button" class="btn pri" data-act="deskInstall">تثبيت على الكمبيوتر</button>'}}catch(e){}};
   return `${banner()}<div class="head"><h1>الإعدادات</h1></div>
   <section class="card" style="margin-bottom:16px"><h2>حفظ البيانات</h2><p style="margin-bottom:0">${S.mode==='cloud'?'البيانات محفوظة في السحابة على حسابك في Claude، وتظهر على كل أجهزتك.':SY.on?'البيانات على هذا الجوال، ومتزامنة مع أجهزة المحل الأخرى عبر السيرفر (مشفّرة).':'البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية بانتظام.'}${S.out.length?` · ${S.out.length} عملية بانتظار الإرسال.`:''}</p>
@@ -26,6 +26,7 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   </div><div class="row end" style="margin-top:12px"><button class="btn pri">حفظ الإعدادات</button></div></form>
   <section class="card sec"><h2>النسخ الاحتياطي والنقل</h2><p class="mute" style="margin-top:0">أرسل نسخة من كل البيانات (المواد والحسابات والمشاريع والفواتير) إلى نفسك على واتساب أو إلى Google Drive، فتبقى لو ضاع الجوال. الاستيراد يدمج النسخة مع الموجود ولا يحذف شيئاً.</p>
    <div class="row"><button type="button" class="btn pri" data-act="backupShare">إرسال نسخة احتياطية (واتساب / Drive)</button><button type="button" class="btn" data-act="backup">تنزيل نسخة احتياطية</button><button type="button" class="btn" data-act="backupCopy">نسخ البيانات</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">استيراد نسخة<input type="file" id="restore" accept=".json,.txt,application/json,text/plain" hidden></label><button type="button" class="btn" data-act="exportItems">تصدير المواد (CSV)</button></div></section>
+  <section class="card sec" id="ai" hidden></section>
   <section class="card sec" id="desk" hidden></section>
   <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة</p>`};
 function saveSettings(form){const E=form.elements,ops=[],s=M.set;

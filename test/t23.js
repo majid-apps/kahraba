@@ -1,0 +1,84 @@
+// قراءة الفاتورة بـGemini (مُحاكى: لا يخرج أي طلب إلى Google) + المفتاح على الجهاز وحده + الرجوع إلى القراءة على الجهاز عند الخطأ
+const {chromium}=require('playwright');const {harness,D}=require('./h.js');const {spawn,execSync}=require('child_process');
+(async()=>{harness();const SRV=D+'test/srv';execSync(`rm -rf ${SRV} && cp -r ${D}pwa ${SRV} && cp ${D}test/harness.html ${SRV}/h.html && cp ${D}test/inv/*.png ${D}test/inv/*.jpg ${SRV}/`);
+const srv=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1','--directory',SRV],{stdio:'ignore'});await new Promise(r=>setTimeout(r,800));
+const b=await chromium.launch();const R=[];const errs=[];
+const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
+const info=(name,v)=>R.push(['INFO',name,typeof v==='string'?v:JSON.stringify(v),'']);
+const KEY='test-key-not-real-0123456789';   // ليس مفتاحاً حقيقياً
+let mode='ok';const reqs=[];
+const ITEMS=[{name:'قاطع 16 أمبير',qty:10,unit:'قطعة',price:25000,total:250000,item:'قاطع 1 فاز 16 أمبير',unclear:false},
+  {name:'بريزة شوكو',qty:20,unit:'',price:3500,total:70000,item:'بريزة أرضي (شوكو)',unclear:false},
+  {name:'كبل 3×2.5',qty:100,unit:'متر',price:4000,total:400000,item:'كبل 3×2.5',unclear:false},
+  {name:'لمبة ليد 9 واط',qty:50,unit:'',price:1500,total:70000,item:'لمبة ليد 9 واط',unclear:false},   // المجموع لا يساوي العدد × السعر
+  {name:'شاسيه مفرد',qty:30,unit:'',price:1000,total:30000,item:'',unclear:true},
+  {name:'محول ستلايت',qty:2,unit:'',price:12000,total:24000,item:'',unclear:false}];
+async function gem(route){const r=route.request(),u=new URL(r.url()),cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+  if(r.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  const k=r.headers()['x-goog-api-key'];reqs.push({path:u.pathname+u.search,method:r.method(),key:k,body:r.postData()});
+  const J=(status,obj)=>route.fulfill({status,headers:{...cors,'Content-Type':'application/json'},body:JSON.stringify(obj)});
+  if(k!==KEY)return J(400,{error:{code:400,message:'API key not valid. Please pass a valid API key.',status:'INVALID_ARGUMENT',details:[{reason:'API_KEY_INVALID'}]}});
+  if(u.pathname.endsWith('/models'))return J(200,{models:[{name:'models/gemini-2.5-flash',supportedGenerationMethods:['generateContent']},{name:'models/gemini-flash-latest',supportedGenerationMethods:['generateContent','countTokens']},
+    {name:'models/gemini-2.5-flash-lite',supportedGenerationMethods:['generateContent']},{name:'models/text-embedding-004',supportedGenerationMethods:['embedContent']}]});
+  if(mode==='429'||mode==='429first'&&u.pathname.includes('/gemini-flash-latest:'))return J(429,{error:{code:429,message:'Resource has been exhausted (e.g. check quota).',status:'RESOURCE_EXHAUSTED'}});
+  if(mode==='geo')return J(400,{error:{code:400,message:'User location is not supported for the API use.',status:'FAILED_PRECONDITION'}});
+  return J(200,{candidates:[{content:{role:'model',parts:[{text:JSON.stringify({items:ITEMS,invoice_total:844000})}]},finishReason:'STOP'}]})}
+const rowsOf=p=>p.$$eval('#sc-rows .sc-row',a=>a.map(d=>[d.querySelector('[data-f=n]').value,+d.querySelector('[data-f=q]').value,d.querySelector('[data-f=u]').value,+d.querySelector('[data-f=p]').value||0,
+  (d.querySelector('[data-f=m]').selectedOptions[0]||{}).textContent.replace(/^✓ /,''),d.querySelector('[data-f=on]').checked]));
+const waitSt=(p,re)=>p.waitForFunction(re=>{const s=document.querySelector('#sc-st');return s&&new RegExp(re).test(s.textContent)},re.source,{timeout:300000});
+const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g/,r=>r.abort());await ctx.route('https://generativelanguage.googleapis.com/**',gem);
+const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));await p.goto('http://127.0.0.1:8765/h.html');await p.waitForFunction(()=>window.__T&&__T.S.mode==='local');
+await p.evaluate(()=>{const ops=[];let n=0;const at=Date.now();for(const [c,u,names,u2,f2] of __T.STARTER)for(const nm of names.split(';')){const id='s'+(n++);ops.push(['cat',id,{id,n:nm,c,u,u2:u2||'',f2:f2||0,k:'',usd:false,cost:0,pr:0,pw:0,pj:0,q0:0,min:0,del:false,at}])}__T.putMany(ops,true)});
+await p.evaluate(()=>{location.hash='#items'});await p.waitForTimeout(300);await p.evaluate(()=>__T.scanSheet());await p.waitForTimeout(200);
+// أ) بلا مفتاح: الإعداد ظاهر مطويّاً، وصورة خط اليد لا تُقرأ فيُفتح الإعداد
+chk('no key: setup shown folded',await p.$eval('#sc-ai',d=>[d.hidden,d.open]),[false,false]);
+await p.setInputFiles('#sc-img input',SRV+'/hand1.png');await waitSt(p,/لم أستطع|قُرئت/);
+chk('no key: unreadable, nothing added, setup opened',[await p.$$eval('#sc-rows .sc-row',a=>a.length),await p.$eval('#sc-ai',d=>d.open),/فعّل Gemini/.test(await p.$eval('#sc-st',e=>e.textContent))],[0,true,true]);
+chk('no request to Gemini without a key',reqs.length,0);
+await p.fill('#sc-ai .ai-k','wrong-key-0123456789abcdef');await p.click('#sc-ai .ai-save');await p.waitForFunction(()=>/غير صحيح/.test(document.querySelector('#sc-ai .ai-st').textContent));
+chk('wrong key: refused, not saved',await p.evaluate(()=>localStorage.getItem('kh:gk')),null);
+// ب) المفتاح الصحيح: يُحفظ، ويُختار النموذج، وتُقرأ الصورة نفسها من جديد بـGemini
+await p.fill('#sc-ai .ai-k','  '+KEY+' ');await p.click('#sc-ai .ai-save');await waitSt(p,/قُرئت/);
+chk('key saved on this device, model picked',await p.evaluate(()=>[JSON.parse(localStorage.getItem('kh:gk')),JSON.parse(localStorage.getItem('kh:gm')).m,JSON.parse(localStorage.getItem('kh:gm')).l]),[KEY,'gemini-flash-latest',['gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash-lite']]);
+chk('setup hidden after enabling',await p.$eval('#sc-ai',d=>d.hidden),true);
+const rows=await rowsOf(p);info('rows',rows);
+chk('rows from Gemini (matched, unclear and wrong-total unchecked)',rows,[['قاطع 16 أمبير',10,'قطعة',25000,'قاطع 1 فاز 16 أمبير',true],['بريزة شوكو',20,'قطعة',3500,'بريزة أرضي (شوكو)',true],
+  ['كبل 3×2.5',100,'متر',4000,'كبل 3×2.5',true],['لمبة ليد 9 واط',50,'قطعة',1500,'لمبة ليد 9 واط',false],['شاسيه مفرد',30,'قطعة',1000,'شاسيه مفرد',false],['محول ستلايت',2,'قطعة',12000,'➕ مادة جديدة · محولات وبطاريات',true]].map((r,i)=>i===5?[r[0],r[1],r[2],r[3],rows[5]&&rows[5][4],r[5]]:r));
+chk('new item is offered as new',/^➕ مادة جديدة/.test(rows[5]&&rows[5][4]||''),true);
+chk('two warnings shown',await p.$$eval('#sc-rows .sc-row .warn',a=>a.filter(x=>/غير واضحة/.test(x.textContent)).length),2);
+const st=await p.$eval('#sc-st',e=>e.textContent);info('status',st);
+chk('status: count, unclear, total mismatch',[/قُرئت 6 مادة/.test(st),/2 غير واضحة/.test(st),/مجموع المواد 849,000 ومجموع الفاتورة 844,000/.test(st)],[true,true,true]);
+chk('photo not duplicated on re-read',await p.$$eval('#sc-pics img',a=>a.length),1);
+const gen=reqs.filter(r=>r.method==='POST');chk('one generate call to the picked model',gen.map(r=>r.path),['/v1beta/models/gemini-flash-latest:generateContent']);
+const body=JSON.parse(gen[0].body);const parts=body.contents[0].parts;
+chk('request: key header, jpeg image, json schema, shop items in prompt',[gen[0].key===KEY,parts[0].inline_data.mime_type,parts[0].inline_data.data.length>5000,body.generationConfig.responseMimeType,!!body.generationConfig.responseSchema.properties.items,
+  /مواد المحل/.test(parts[1].text)&&parts[1].text.includes('قاطع 1 فاز 16 أمبير')],[true,'image/jpeg',true,'application/json',true,true]);
+chk('image is real jpeg',await p.evaluate(d=>atob(d.slice(0,8)).charCodeAt(0)===0xFF&&atob(d.slice(0,8)).charCodeAt(1)===0xD8,parts[0].inline_data.data),true);
+chk('editing an unclear row name checks it',await p.evaluate(async()=>{const d=document.querySelectorAll('#sc-rows .sc-row')[4],n=d.querySelector('[data-f=n]');n.value='شاسيه مفرد';n.dispatchEvent(new Event('change',{bubbles:true}));
+  await new Promise(r=>setTimeout(r,50));return document.querySelectorAll('#sc-rows .sc-row')[4].querySelector('[data-f=on]').checked}),true);
+chk('key is not in the backup',await p.evaluate(k=>__T.backupData().includes(k),KEY),false);
+await p.screenshot({path:D+'test/t23-ai.png'});
+const clear=()=>p.evaluate(()=>{const s=window.__T.SC;s.rows.forEach(r=>r.del=1);document.querySelector('#sc-rows').innerHTML=''});
+const posts=n0=>reqs.slice(n0).filter(r=>r.method==='POST').map(r=>r.path.replace(/^\/v1beta\/models\/|:generateContent$/g,''));
+// ج) انتهى حدّ النموذج الأول: يُقرأ بالنموذج التالي دون أن يشعر
+{mode='429first';const n0=reqs.length;await clear();await p.setInputFiles('#sc-img input',SRV+'/hand2.png');await waitSt(p,/قُرئت|لم أستطع/);
+ chk('first model out of quota: next model reads it',[posts(n0),(await rowsOf(p)).length,/فقُرئت على الجهاز/.test(await p.$eval('#sc-st',e=>e.textContent))],[['gemini-flash-latest','gemini-2.5-flash'],6,false])}
+// د) خطأ من Gemini: يعود إلى القراءة على الجهاز ويقول السبب (الحد في كل النماذج، أو الموقع فلا يُجرَّب غيره)
+for(const [m,re,name,tries] of [['429',/انتهى الحد المسموح/,'quota',['gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash-lite']],['geo',/غير متاح من موقعك/,'location',['gemini-flash-latest']]]){mode=m;const n0=reqs.length;
+  await clear();await p.setInputFiles('#sc-img input',SRV+'/inv2.png');await waitSt(p,/قُرئت|لم أستطع/);const s2=await p.$eval('#sc-st',e=>e.textContent);info(name+' status',s2);
+  chk(name+': reason shown, read on the device instead',[re.test(s2),/فقُرئت على الجهاز/.test(s2),(await rowsOf(p)).filter(x=>x[5]).length],[true,true,3]);chk(name+': models tried',posts(n0),tries)}
+mode='ok';
+// هـ) الإعدادات: الحالة وإزالة المفتاح
+await p.click('#modals .modal [data-x]');await p.evaluate(()=>{location.hash='#settings'});await p.waitForTimeout(500);
+chk('settings: section shows enabled',await p.$eval('#ai',e=>[e.hidden,/^✓/.test(e.querySelector('.ai-h').textContent)]),[false,true]);
+await p.click('#ai .ai-del');chk('settings: key removed',[await p.evaluate(()=>[localStorage.getItem('kh:gk'),localStorage.getItem('kh:gm')]),/لقراءة المكتوبة بخط اليد/.test(await p.$eval('#ai .ai-h',e=>e.textContent))],[[null,null],true]);
+await p.fill('#ai .ai-k',KEY);await p.click('#ai .ai-save');await p.waitForFunction(()=>/يعمل/.test(document.querySelector('#ai .ai-st').textContent));
+chk('settings: key saved again',await p.evaluate(()=>JSON.parse(localStorage.getItem('kh:gk'))),KEY);
+chk('no horizontal overflow (settings)',await p.evaluate(()=>document.documentElement.scrollWidth<=390),true);
+await p.screenshot({path:D+'test/t23-settings.png',fullPage:false});
+chk('only mocked Google calls',reqs.every(r=>r.path.startsWith('/v1beta/models')),true);
+chk('no page errors',errs,[]);
+await ctx.close();
+for(const r of R)console.log(r[0],r[1],r[0]==='FAIL'?'\n   got  '+r[2]+'\n   want '+r[3]:r[0]==='INFO'?'\n   '+r[2].slice(0,900):'');
+console.log(R.filter(r=>r[0]==='PASS').length+' PASS, '+R.filter(r=>r[0]==='FAIL').length+' FAIL');await b.close();srv.kill()})();

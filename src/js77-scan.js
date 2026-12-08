@@ -309,14 +309,25 @@ function scOcrLines(d){const T=[],C=[];
   return T.length?{text:T.join('\n'),conf:C}:{text:d.text||'',conf:null}}
 // جودة قراءة: سطر يتحقق فيه العدد × السعر = المجموع أثقل، ثم المطابقة مع مادة موجودة
 const scQual=Ls=>Ls.reduce((s,L)=>s+(L.tri?2:0)+(L.p||L.t?.5:0)+(scMatch(L.n).mid?1:0),0);
-async function scImages(files){if(!SC||SC.busy||!files.length)return;SC.busy=1;const st=$('#sc-st',SC.m),say=s=>{if(st)st.textContent=s};let w=null,tot=0,weak=0,bad=0;
-  try{if(typeof WebAssembly!=='object')throw new Error('هذا المتصفح قديم لا يقرأ الصور؛ استعمل الصوت أو الكتابة');
-    scPics(files);say('تجهيز قارئ الصور…');let pass='';w=await scWorker(s=>say(pass+s));
-    const read=img=>scLate(150000,'استغرقت القراءة أكثر من دقيقتين؛ جرّب صورة أوضح أو أصغر',w.recognize(img,{},{text:true,blocks:true}).then(r=>scOcrLines(r.data)));
-    for(const [i,f] of [...files].entries()){const pre=files.length>1?`صورة ${i+1} من ${files.length}: `:'';pass=pre;
+async function scImages(files,again){if(!SC||SC.busy||!files.length)return;SC.busy=1;const st=$('#sc-st',SC.m),say=s=>{if(st)st.textContent=s};
+  let w=null,tot=0,weak=0,bad=0,aiMsg='',cur='';const notes=[];
+  try{if(!again)scPics(files);say('تجهيز قارئ الصور…');
+    for(const [i,f] of [...files].entries()){const pre=files.length>1?`صورة ${i+1} من ${files.length}: `:'';
+      // Gemini: يقرأ المطبوعة والمكتوبة بخط اليد (عند وجود المفتاح والإنترنت)
+      if(aiKey()&&navigator.onLine!==false){
+        try{say(pre+'قراءة الفاتورة بـGemini… (ثوانٍ)');const r=await aiRead(f);if(!SC)return;const R=r.items.map(scAiRow).filter(Boolean);
+          if(R.length){tot+=scPutRows(R);weak+=R.filter(x=>x.weak).length;const sum=R.reduce((s,x)=>s+num(x.q)*num(x.p),0);
+            if(r.total&&Math.abs(sum-r.total)>1)notes.push(`${pre}مجموع المواد ${fmt(sum)} ومجموع الفاتورة ${fmt(r.total)}: قارن الأسطر بالصورة`);
+            say(pre+'تمت القراءة');continue}
+          aiMsg='لم يجد Gemini مواد في الصورة'}
+        catch(e){aiMsg=e.message||String(e)}
+        say(pre+aiMsg+' — أقرؤها على الجهاز…')}
+      if(typeof WebAssembly!=='object')throw new Error('هذا المتصفح قديم لا يقرأ الصور؛ استعمل الصوت أو الكتابة');
+      cur=pre;if(!w)w=await scWorker(s=>say(cur+s));
+      const read=img=>scLate(150000,'استغرقت القراءة أكثر من دقيقتين؛ جرّب صورة أوضح أو أصغر',w.recognize(img,{},{text:true,blocks:true}).then(r=>scOcrLines(r.data)));
       const img=await scPrep(f);let o=await read(img.a),L=scParseText(o.text,'ocr',o.conf);
       // سطر لا يتحقق فيه العدد × السعر = المجموع: قراءة ثانية للصورة بلا تنظيف، ويُؤخذ الأفضل
-      if(!L.length||L.some(x=>!x.tri)){pass=pre+'قراءة ثانية للتأكد: ';const o2=await read(img.b),L2=scParseText(o2.text,'ocr',o2.conf);if(scQual(L2)>scQual(L)){o=o2;L=L2}}
+      if(!L.length||L.some(x=>!x.tri)){cur=pre+'قراءة ثانية للتأكد: ';const o2=await read(img.b),L2=scParseText(o2.text,'ocr',o2.conf);if(scQual(L2)>scQual(L)){o=o2;L=L2}}
       if(!SC)return;scRaw(o.text);
       // خط اليد: القارئ يخرج أسماء مشوّهة بثقة منخفضة. لا يُضاف شيء إن كانت أكثر الأسطر كذلك،
       // أو لم يكن فيها سطر متين (العدد × السعر = المجموع، أو مادة مطابقة، أو قراءة واضحة فيها سعر أو عدد)
@@ -324,15 +335,99 @@ async function scImages(files){if(!SC||SC.busy||!files.length)return;SC.busy=1;c
         solid=R.filter((r,j)=>!r.weak&&(L[j].tri||r.mid||(L[j].c==null||L[j].c>=80)&&(r.p>0||r.q>1))).length;
       if(!solid||wk*2>R.length)bad++;else{tot+=scPutRows(R);weak+=wk}
       say(pre+'تمت القراءة')}
+    SC.last=tot?null:files;
     if(bad||weak){const d=$('#sc-picd',SC.m);if(d){d.open=true;d.scrollIntoView({block:'nearest'})}}
-    say(tot?`قُرئت ${tot} مادة${weak?` (${weak} غير واضحة لم تُحدَّد)`:''}${bad?` · ${bad} صورة لم تُقرأ`:''} — راجعها مع الصورة: الأسماء والأعداد والأسعار، ثم اختر من الأسفل`
-      :'لم أستطع قراءة الفاتورة: يبدو أنها بخط اليد أو أن الصورة غير واضحة. الصورة أمامك: اضغط 🎤 واقرأ المواد سطراً سطراً، أو اكتبها في المربع. (للمطبوعة: صوّرها قريبة ومستوية في ضوء جيد)');
+    const ai=aiMsg?` (Gemini: ${aiMsg}، فقُرئت على الجهاز)`:'';
+    if(tot)say(`قُرئت ${tot} مادة${weak?` (${weak} غير واضحة لم تُحدَّد)`:''}${bad?` · ${bad} صورة لم تُقرأ`:''} — راجعها مع الصورة: الأسماء والأعداد والأسعار، ثم اختر من الأسفل${notes.length?'. ⚠️ '+notes.join('. '):''}${ai}`);
+    else{const k=aiKey();say(`لم أستطع قراءة الفاتورة: يبدو أنها بخط اليد أو أن الصورة غير واضحة${aiMsg?` (Gemini: ${aiMsg})`:''}. الصورة أمامك: اضغط 🎤 واقرأ المواد سطراً سطراً، أو اكتبها في المربع.${k?'':' ولقراءة خط اليد فعّل Gemini من الأسفل.'} (للمطبوعة: صوّرها قريبة ومستوية في ضوء جيد)`);
+      const d=$('#sc-ai',SC.m);if(d&&!k){d.hidden=false;d.open=true}}
   }catch(e){say(e.message||String(e));toast(e.message||'تعذّرت قراءة الصورة','bad')}
   finally{if(w)w.terminate();if(SC)SC.busy=0}}
 // صور الفاتورة في أعلى القائمة (تكبير بالضغط): للمقارنة، ولقراءة المكتوبة بخط اليد بالصوت
 function scPics(files){const d=$('#sc-picd',SC.m),box=$('#sc-pics',SC.m);if(!d||!box)return;
   for(const f of files){const u=URL.createObjectURL(f);SC.urls.push(u);box.insertAdjacentHTML('beforeend',`<img src="${u}" alt="صورة الفاتورة">`)}
   d.hidden=false}
+
+/* ---------- قراءة الفاتورة بـGemini (المطبوعة وخط اليد) ---------- */
+// المفتاح من Google AI Studio يُحفظ على هذا الجهاز وحده (لا يدخل النسخ الاحتياطية ولا المزامنة ولا الكود).
+// صورة الفاتورة وأسماء المواد تُرسل إلى Google. النموذج يُختار من قائمة نماذج المفتاح (أحدث Flash) ويُحفظ أسبوعاً.
+const AI_API='https://generativelanguage.googleapis.com/v1beta/';
+const aiKey=()=>String(LS.get('kh:gk','')||'').trim();
+async function aiCall(path,body,key,ms=90000){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),ms);
+  try{let r;
+    try{r=await fetch(AI_API+path,{method:body?'POST':'GET',headers:body?{'x-goog-api-key':key,'Content-Type':'application/json'}:{'x-goog-api-key':key},body:body?JSON.stringify(body):undefined,signal:ctl.signal})}
+    catch(e){throw new Error(ctl.signal.aborted?'تأخر رد Gemini أكثر من دقيقة ونصف':'لا اتصال بـGemini: تحقق من الإنترنت')}
+    const j=await r.json().catch(()=>({}));if(r.ok)return j;
+    const E=j.error||{},m=String(E.message||''),all=m+' '+JSON.stringify(E.details||'');
+    const err=new Error(/location is not supported/i.test(m)?'Gemini غير متاح من موقعك الحالي':
+      /API.key.not.valid|API_KEY_INVALID|API_KEY_EXPIRED/i.test(all)||r.status===401?'مفتاح Gemini غير صحيح: انسخه كاملاً من جديد':
+      r.status===403?'المفتاح لا يملك صلاحية Gemini: أنشئ مفتاحاً جديداً من الرابط':
+      r.status===429?'انتهى الحد المسموح من Gemini الآن: حاول بعد دقيقة، أو غداً إن انتهى حد اليوم':
+      r.status===404?'نموذج Gemini غير موجود':r.status>=500?'Gemini مشغول الآن: حاول بعد قليل':`تعذّرت القراءة بـGemini (${r.status}${m?': '+m.slice(0,90):''})`);
+    err.code=r.status;throw err}
+  finally{clearTimeout(tm)}}
+// نماذج المفتاح بالترتيب: أحدث Flash ثم Flash-Lite. لكل نموذج حدّه المجاني، فإن انتهى حدّ الأول أو كان مشغولاً جُرّب التالي
+async function aiModels(key,fresh){const c=LS.get('kh:gm',null);
+  if(!fresh&&c&&c.k===key.slice(-6)&&Array.isArray(c.l)&&c.l.length&&Date.now()-c.at<7*864e5)return c.l;
+  const j=await aiCall('models?pageSize=200',null,key,25000),v=n=>parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/)||[])[1])||0,by=(a,b)=>v(b)-v(a);
+  const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''))
+    .filter(n=>/^gemini-.*flash/.test(n)&&!/image|tts|live|audio|thinking|exp|computer|robotics|8b/.test(n));
+  const lite=n=>/lite/.test(n),stable=n=>/^gemini-\d+(?:\.\d+)?-flash(?:-lite)?$/.test(n);
+  const l=[...new Set([...ok.filter(n=>n==='gemini-flash-latest'),...ok.filter(n=>!lite(n)&&stable(n)).sort(by),...ok.filter(n=>!lite(n)&&!stable(n)&&n!=='gemini-flash-latest').sort(by),
+    ...ok.filter(n=>n==='gemini-flash-lite-latest'),...ok.filter(n=>lite(n)&&stable(n)).sort(by)])].slice(0,6);
+  if(!l.length)throw new Error('لم أجد نموذج Gemini مناسباً لهذا المفتاح');
+  LS.set('kh:gm',{m:l[0],l,k:key.slice(-6),at:Date.now()});return l}
+async function aiImage(file){const bmp=await createImageBitmap(file),k=Math.min(1,2000/Math.max(bmp.width,bmp.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*k);cv.height=Math.round(bmp.height*k);cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height);bmp.close&&bmp.close();
+  const b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.85));
+  const u=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('تعذّر تجهيز الصورة'));r.readAsDataURL(b)});
+  return String(u).split(',')[1]}
+const AI_SCHEMA={type:'OBJECT',properties:{items:{type:'ARRAY',items:{type:'OBJECT',properties:{name:{type:'STRING'},qty:{type:'NUMBER'},unit:{type:'STRING'},
+  price:{type:'NUMBER'},total:{type:'NUMBER'},item:{type:'STRING'},unclear:{type:'BOOLEAN'}},required:['name','qty','price','total','unclear']}},invoice_total:{type:'NUMBER'}},required:['items']};
+function aiPrompt(){const names=M.itemList.map(it=>String(it.n||'').trim()).filter(Boolean).slice(0,800);
+  return `اقرأ فاتورة شراء المواد الكهربائية في الصورة (مطبوعة أو مكتوبة بخط اليد، من سوريا). أخرج سطراً لكل مادة بترتيب الفاتورة:
+- name: اسم المادة كما هو مكتوب (صحّح الإملاء الواضح فقط).
+- qty: العدد أو الكمية. unit: الوحدة إن كُتبت (قطعة، متر، لفة، علبة، كرتونة…) وإلا "".
+- price: سعر الوحدة، total: مجموع السطر، و0 لما لم يُكتب. الأرقام كما هي مكتوبة (١٢٣ = 123).
+- item: من «مواد المحل» أدناه الاسم المطابق حرفياً إن كنت متأكداً أنه المادة نفسها، وإلا "".
+- unclear: true إن كان في السطر كلمة أو رقم غير مقروء أو مشكوك فيه.
+لا تُخرج سطور المجموع والمدفوع والباقي والخصم والعنوان والهاتف، ولا تخترع ما ليس مكتوباً. invoice_total: مجموع المواد المكتوب في الفاتورة قبل أي خصم، و0 إن لم يُكتب.${names.length?'\nمواد المحل:\n'+names.join('\n'):''}`}
+async function aiRead(file){const key=aiKey();let list=await aiModels(key),fresh=false,err=null,j=null;const tried=new Set();
+  const body={contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:await aiImage(file)}},{text:aiPrompt()}]}],
+    generationConfig:{responseMimeType:'application/json',responseSchema:AI_SCHEMA}};
+  for(let n=0;n<4&&!j;n++){const model=list.find(m=>!tried.has(m));if(!model)break;tried.add(model);
+    try{j=await aiCall(`models/${model}:generateContent`,body,key)}
+    catch(e){err=e;if(e.code===404){if(!fresh){fresh=true;list=await aiModels(key,true)}}else if(!(e.code===429||e.code>=500))throw e}}
+  if(!j)throw err||new Error('لم أجد نموذج Gemini مناسباً لهذا المفتاح');
+  const c=(j.candidates||[])[0],tx=c&&c.content&&(c.content.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+  if(!tx)throw new Error(j.promptFeedback&&j.promptFeedback.blockReason?'رفض Gemini قراءة الصورة':'لم يُرجع Gemini نتيجة');
+  let o;try{o=JSON.parse(tx)}catch(e){throw new Error('ردّ Gemini غير مكتمل: أعد المحاولة')}
+  return {items:Array.isArray(o.items)?o.items:[],total:num(o.invoice_total)}}
+// سطر من Gemini ← صف المراجعة. «item» اسم مادة من القائمة؛ وغير الواضح أو ما لا يتحقق فيه العدد × السعر = المجموع غير محدد
+function scAiRow(x){const n=String(x&&x.name||'').replace(/\s+/g,' ').trim();if(!n||!/\p{L}/u.test(n))return null;
+  let q=num(x.qty),p=num(x.price);const t=num(x.total);if(!p&&t&&q)p=r2(t/q);if(!q&&t&&p)q=r3(t/p);if(!q)q=1;
+  let {cands,mid}=scMatch(n);const nm=x.item&&M.itemList.find(it=>norm(it.n)===norm(x.item));
+  if(nm){mid=nm.id;if(!cands.some(c=>c.id===mid))cands=[{id:mid,s:1},...cands]}
+  const it=mid&&M.items[mid],us=String(x.unit||'').trim();let u=us;if(it&&(!u||![it.u,it.u2].some(y=>y&&norm(y)===norm(u))))u=it.u||u;
+  const g=it?{c:it.c,u:it.u}:scGuess(n),off=!!(t&&p&&Math.abs(q*p-t)>Math.max(1,t*.01)),weak=!!x.unclear||off;
+  return {n,q,u:u||g.u||'قطعة',us,p,mid,cands,g,on:!weak,weak,src:`قُرئ: ${n} · ${fq(q)}${us?' '+us:''} × ${fmt(p)}${t?' = '+fmt(t):''}${off?' (لا يساوي العدد × السعر)':''}`}}
+// نموذج المفتاح (في الإعدادات وفي شاشة إضافة المواد)
+const aiKeyForm=()=>`<ol class="mute ai-steps"><li>افتح <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> وادخل بحساب Google.</li><li>اضغط «Create API key» وانسخ المفتاح.</li><li>الصقه هنا واضغط «حفظ وتجربة».</li></ol>
+  <div class="ai-row"><input class="ai-k" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…" aria-label="مفتاح Gemini"><button type="button" class="btn pri ai-save">حفظ وتجربة</button></div>
+  <p class="ai-st" role="status">${aiKey()?'✓ مفعّلة على هذا الجهاز. <button type="button" class="lnk ai-del">إزالة المفتاح</button>':''}</p>
+  <p class="mute ai-note">تُرسل صورة الفاتورة وأسماء موادك إلى Google لقراءتها، بلا تكلفة ضمن الحد اليومي. المفتاح يبقى على هذا الجهاز وحده (لا يدخل النسخة الاحتياطية): أدخله في كل جوال.</p>`;
+function aiKeyBind(root,after){const inp=$('.ai-k',root),st=$('.ai-st',root);
+  root.addEventListener('click',async e=>{
+    if(e.target.closest('.ai-del')){localStorage.removeItem('kh:gk');localStorage.removeItem('kh:gm');st.textContent='أُزيل المفتاح من هذا الجهاز';after&&after(false);return}
+    const b=e.target.closest('.ai-save');if(!b)return;const k=inp.value.replace(/\s+/g,'');
+    if(!/^[\w.-]{20,200}$/.test(k)){st.textContent='الصق المفتاح كاملاً كما نسخته';return}
+    b.disabled=true;st.textContent='تجربة المفتاح…';
+    try{const m=(await aiModels(k,true))[0];LS.set('kh:gk',k);inp.value='';st.innerHTML=`✓ يعمل (${esc(m)}): تصوير الفاتورة يقرأ الآن المطبوعة وخط اليد. <button type="button" class="lnk ai-del">إزالة المفتاح</button>`;after&&after(true)}
+    catch(e){st.textContent=e.message||String(e)}finally{b.disabled=false}})}
+function aiPanel(){const el=$('#ai');if(!el)return;if(S.mode==='cloud'){el.hidden=true;return}el.hidden=false;
+  const head=on=>on?'✓ تصوير فاتورة المورد يقرؤها بـGemini: المطبوعة والمكتوبة بخط اليد (ويعود إلى القراءة على الجهاز إن تعذّر).':'تصوير الفاتورة يقرأ المطبوعة على الجهاز. لقراءة المكتوبة بخط اليد فعّل Gemini بمفتاح من Google:';
+  el.innerHTML=`<h2>قراءة الفواتير بخط اليد</h2><p class="ai-h" style="margin-top:0">${head(!!aiKey())}</p>${aiKeyForm()}`;
+  aiKeyBind(el,on=>{const h=$('.ai-h',el);if(h)h.textContent=head(on)})}
 
 /* ---------- الصوت ---------- */
 const SC_LANGS=['ar-SY','ar-JO','ar-LB','ar-SA'];
@@ -412,7 +507,8 @@ function scanSheet(){
   const img=S.mode!=='cloud';scIX=null;
   const m=modal('إضافة مواد من فاتورة أو بالصوت',`<div class="row sc-btns">
     ${img?'<label class="btn" id="sc-img">📷 صورة فاتورة<input type="file" accept="image/*" multiple hidden></label>':''}<button type="button" class="btn" id="sc-mic">🎤 بالصوت</button></div>
-   <p class="mute sc-st" id="sc-st">${img?'صوّر فاتورة المورد المطبوعة أو اختر صورتها، أو ':''}اضغط 🎤 وقل لكل مادة: الاسم ثم العدد ثم السعر${img?' (هكذا تُدخل الفاتورة المكتوبة بخط اليد)':''}.</p>
+   <p class="mute sc-st" id="sc-st">${img?(aiKey()?'صوّر فاتورة المورد (مطبوعة أو بخط اليد) أو اختر صورتها، أو ':'صوّر فاتورة المورد المطبوعة أو اختر صورتها، أو '):''}اضغط 🎤 وقل لكل مادة: الاسم ثم العدد ثم السعر.</p>
+   ${img?`<details id="sc-ai" class="sc-ai"${aiKey()?' hidden':''}><summary>✍️ قراءة الفواتير المكتوبة بخط اليد (Gemini)</summary>${aiKeyForm()}</details>`:''}
    <details id="sc-picd" class="sc-picd" hidden><summary>📄 صورة الفاتورة <small class="mute">(اضغطها لتكبيرها)</small></summary><div id="sc-pics" class="sc-pics"></div></details>
    <div class="sc-tx"><textarea id="sc-tx" rows="2" placeholder="أو اكتب مادة في كل سطر، مثل: قاطع 16 أمبير عدد 10 بسعر 25000" aria-label="نص المواد"></textarea><button type="button" class="btn sm" id="sc-add">أضف للقائمة</button></div>
    <div id="sc-rows" class="sc-rows"></div><datalist id="sc-ul">${units().map(u=>`<option value="${esc(u)}">`).join('')}</datalist>
@@ -420,6 +516,8 @@ function scanSheet(){
    <div class="sc-bar" id="sc-bar"></div>`,{wide:true,onClose:()=>{scStop();if(SC)for(const u of SC.urls)URL.revokeObjectURL(u);SC=null;scIX=null}});
   SC={m,rows:[],busy:0,rec:null,recOn:false,urls:[]};
   $('#sc-pics',m).onclick=e=>{if(e.target.tagName==='IMG')e.currentTarget.classList.toggle('zoom')};
+  const ad=$('#sc-ai',m);if(ad)aiKeyBind(ad,on=>{if(!on||!SC)return;ad.hidden=true;const st=$('#sc-st',m);
+    if(SC.last)scImages(SC.last,true);else if(st)st.textContent='✓ فُعّلت قراءة خط اليد: صوّر الفاتورة أو اختر صورتها'});
   const fi=$('#sc-img input',m);if(fi)fi.onchange=()=>{const f=[...fi.files];fi.value='';scImages(f)};
   $('#sc-mic',m).onclick=()=>scMic();
   $('#sc-add',m).onclick=()=>{const t=$('#sc-tx',m);const n=scAddRows(scParseText(t.value,'text'),'text');
