@@ -8,7 +8,7 @@ const pinDig=v=>toLat(v).replace(/\D/g,'');
 async function pinHash(pin,salt){const k=await crypto.subtle.importKey('raw',TE.encode(String(pin)),'PBKDF2',false,['deriveBits']);
   return b64u(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:ub64u(salt),iterations:120000,hash:'SHA-256'},k,256)))}
 const pinSalt=()=>b64u(crypto.getRandomValues(new Uint8Array(16)));
-function lockNow(){if(LK.on||!lkNeeded()||LS.get(ROLEK,null)!=='shop')return false;LK.on=true;
+function lockNow(){if(LK.on||!lkNeeded()||LS.get(ROLEK,null)!=='shop')return false;LK.on=true;$$('#modals .mback').forEach(m=>{m.old=1});
   const w=document.createElement('div');w.id='lock';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-label','البرنامج مقفل');
   w.innerHTML=`<div class="lock-box"><div class="lock-ic" aria-hidden="true">🔒</div><h1>${esc(M.set.name||DEF.name)}</h1><p class="mute" id="lk-m">أدخل رمز القفل</p>
    <form id="lk-f">${stfIds().length?`<select id="lk-u" aria-label="المستخدم" style="width:100%;margin-bottom:8px"><option value="">المالك</option>${stfIds().filter(k=>!stfAll()[k].off).map(k=>`<option value="${esc(k)}">${esc(stfName(k))}</option>`).join('')}</select>`:''}<input id="lk-p" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="الرمز"><button class="btn pri" style="width:100%">فتح</button></form>
@@ -63,7 +63,8 @@ const NEWS=[
   [6,'تقارير أعمق (التقارير): المواد الأربح وما بيع بأقل من كلفته والراكدة، والزبائن والورشات بمشترياتهم ومدة سدادهم، واقتراح الطلبية لكل مورد حسب سرعة البيع، ومقارنة الملخص بالفترة السابقة.'],
   [7,'إقفال السنة (الإعدادات ← إقفال السنة والأرشيف): تُحفظ أرصدة آخر السنة وتنتقل حركاتها إلى أرشيف يُفتح للقراءة متى شئت، فيبقى البرنامج سريعاً بعد سنوات من العمل.'],
   [8,'رابط حساب لكل ورشة أو زبون (صفحة الحساب ← «🔗 رابط حسابه»): يرى فيه رصيده ومشاريعه وكشف حسابه، ويختار المواد فيصل طلبه إليك مباشرة (تنبيه «طلب مواد جديد» في الرئيسية)، ويصله تسعيرك فيه.'],
-  [9,'الموظفون (الإعدادات ← الموظفون): لكل موظف اسم ورمز، يبيع ويقبض ويصرف للورشات فقط: لا يرى الأرباح ولا الصندوق ولا التقارير، ولا يلغي ولا يعدّل، وتعرف من سجّل كل حركة.']];
+  [9,'الموظفون (الإعدادات ← الموظفون): لكل موظف اسم ورمز، يبيع ويقبض ويصرف للورشات فقط: لا يرى الأرباح ولا الصندوق ولا التقارير، ولا يلغي ولا يعدّل، وتعرف من سجّل كل حركة.'],
+  [10,'إصلاحات: تعديل المادة التي عليها حركات يعمل من جديد، والمزامنة تعود وحدها بعد انقطاع الإنترنت، والموظف لا يرى الكلفة ولا المشتريات ولا الموردين ولا يغيّر الأسعار، ولكل مستخدم فاتورته غير المحفوظة. و«دليل الاستعمال» أسفل الإعدادات.']];
 const newsTop=NEWS.reduce((m,x)=>Math.max(m,x[0]),0);
 /* الجديد الذي لم يره صاحب المحل؛ وجوال جديد (بلا بيانات عند أول عرض للرئيسية) لا جديد عليه */
 function newsNew(){if(LS.get(ROLEK,null)!=='shop')return [];const seen=LS.get(NEWSK,null);

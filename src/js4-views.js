@@ -11,22 +11,24 @@ function barsHtml(from,to,days){const n=Math.round((pdate(to)-pdate(from))/864e5
   const td=dstr();return `<div class="bars" role="img" aria-label="المبيعات اليومية">${ds.map(([d,v])=>`<div class="${d===td?'td':''}" title="${fdate(d)}: ${fmt(v)}"><i>${v&&n<=16?short(v):''}</i><span style="height:${mx?Math.max(1,v/mx*100):0}%"></span><em>${n<=16||+d.slice(8)%5===1?+d.slice(8):''}</em></div>`).join('')}</div>`}
 const hbars=(rows,fmtv=fmt)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(([l,v])=>`<div class="hbar"><span>${esc(l)}</span><span class="b"><i style="width:${Math.max(0,v)/mx*100}%"></i></span><b class="num">${fmtv(v)}</b></div>`).join('')};
 const navIcon=v=>{const s=$(`#nav a[data-v="${v}"] svg`);return s?s.outerHTML:''};
-function banner(){if(S.mode==='view')return '';let h=(ui.view==='home'?newsBox():'')+ptBanner()+(isEmp()&&ui.view==='home'?`<div class="banner">أنت: <b>${esc(stfName(S.who))}</b>. <button type="button" class="lnk" data-act="pinLock">تبديل المستخدم</button></div>`:'');
+function banner(){if(S.mode==='view')return '';
+  const un=ui.ed&&ui.ed.L.length&&ui.view!=='sell'?`<div class="banner">لديك ${esc(KINDS[ui.ed.k].t)} غير محفوظة (${ui.ed.L.length} مادة). <a href="#sell">متابعتها</a></div>`:'';
+  if(isEmp())return (ui.view==='home'?`<div class="banner">أنت: <b>${esc(stfName(S.who))}</b>. <button type="button" class="lnk" data-act="pinLock">تبديل المستخدم</button></div>`:'')+un;
+  let h=(ui.view==='home'?newsBox():'')+ptBanner();
   if(S.mode==='local'&&!SY.on)h+=SY.ok?`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. <a href="#settings">شغّل المزامنة</a> لتُحفظ على السيرفر مشفّرة وتعمل من أكثر من جوال.</div>`:`<div class="banner">البيانات محفوظة على هذا الجهاز فقط. أرسل نسخة احتياطية من «الإعدادات» بين حين وآخر.</div>`;
   if(SY.on&&SY.err&&SY.err!=='net'&&SY.err!=='rate')h+=`<div class="banner bad">المزامنة متوقفة: ${esc(syErrTxt(SY.err))}.</div>`;
   if(S.mode==='cloud'&&S.slow&&S.loaded.size<COLS.length)h+=`<div class="banner bad">لم تصل البيانات من السحابة بعد (الاتصال ضعيف). ما تحفظه الآن يُرسل تلقائياً عند عودة الاتصال.</div>`;
   if(S.dead.length)h+=`<div class="banner bad">${S.dead.length} عملية لم تُحفظ في السحابة. افتح <a href="#settings">الإعدادات</a> لإعادة المحاولة.</div>`;
   if(ui.view==='home'&&M.all.length>=20){const lb=M.set.lastBk,dd=lb?Math.round((pdate(dstr())-pdate(lb))/864e5):999;if(dd>14)h+=`<div class="banner">${lb?`آخر نسخة احتياطية قبل ${dd} يوماً`:'لم تحفظ نسخة احتياطية بعد'}. <button type="button" class="lnk" data-act="backupShare">أرسلها الآن إلى واتساب أو Drive</button></div>`}
   if(!rate()&&Object.values(M.items).some(it=>it.usd&&!it.del))h+=`<div class="banner bad">بعض المواد مسعّرة بالدولار وسعر الصرف غير محدد، فتُحسب أسعارها كأن الدولار = 1. <a href="#settings">حدّد سعر الصرف</a></div>`;
-  if(ui.ed&&ui.ed.L.length&&ui.view!=='sell')h+=`<div class="banner">لديك ${esc(KINDS[ui.ed.k].t)} غير محفوظة (${ui.ed.L.length} مادة). <a href="#sell">متابعتها</a></div>`;
-  return h}
+  return h+un}
 
 const QI={cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.6 12.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg>',box:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',truck:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>',coin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>',bill:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>',doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',cube:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4zM2 4h20v3H2zM10 11h4"/></svg>'};
 V.home=()=>{const td=dstr(),a=agg(td,td);
   const debt=M.partyList.filter(p=>p.ty!=='s').reduce((s,p)=>s+Math.max(0,M.bal[p.id]||0),0);
   const low=lowItems(),open=M.jobList.filter(j=>j.st!=='closed').sort((x,y)=>jobRem(y.id)-jobRem(x.id));
-  const fresh=!M.itemList.length&&!M.list.length,late=lateDebts();
-  return `${banner()}${late.length&&S.mode!=='view'?`<div class="banner">${late.length===1?'حساب واحد عليه':late.length+' حسابات عليها'} دين أقدم من ${LATE} يوماً (المجموع ${fmt(late.reduce((s,x)=>s+x.b,0))}). <button type="button" class="lnk" data-act="lateList">عرض وتذكير</button></div>`:''}
+  const fresh=!M.itemList.length&&!M.list.length&&!isEmp(),late=lateDebts();
+  return `${banner()}${late.length&&S.mode!=='view'&&!isEmp()?`<div class="banner">${late.length===1?'حساب واحد عليه':late.length+' حسابات عليها'} دين أقدم من ${LATE} يوماً (المجموع ${fmt(late.reduce((s,x)=>s+x.b,0))}). <button type="button" class="lnk" data-act="lateList">عرض وتذكير</button></div>`:''}
   <section class="hero">
    <div class="hero-top"><div><small>${new Date().getHours()<12?'صباح الخير':'مساء الخير'}</small><h1>${esc(M.set.name||DEF.name)}</h1></div><span class="hero-date">${DAYS[new Date().getDay()]}<b class="num">${fdate(td)}</b></span></div>
    <div class="hero-main"><small>مبيعات اليوم · ${esc(cur())}</small><b class="num">${fmt(a.rev)}</b><span>${a.cnt} فاتورة${a.ret?` · مرتجع ${fmt(a.ret)}`:''}</span></div>
@@ -53,9 +55,9 @@ V.home=()=>{const td=dstr(),a=agg(td,td);
   <div class="two sec">
    <section><div class="row sp" style="margin-bottom:10px"><h2>مشاريع مفتوحة (${open.length})</h2><a href="#jobs" class="btn sm">الكل</a></div>
     ${open.length?`<div class="list">${open.slice(0,6).map(jobLi).join('')}</div>`:'<div class="empty">لا مشاريع مفتوحة</div>'}</section>
-   <section><div class="row sp" style="margin-bottom:10px"><h2>مواد ناقصة (${low.length})</h2><a href="#orders" class="btn sm">الطلبية</a></div>
+   <section><div class="row sp" style="margin-bottom:10px"><h2>مواد ناقصة (${low.length})</h2>${isEmp()?'':'<a href="#orders" class="btn sm">الطلبية</a>'}</div>
     ${low.length?`<div class="list">${low.slice(0,6).map(it=>`<button type="button" class="li" data-act="item" data-id="${esc(it.id)}"><span class="t"><b>${esc(it.n)}</b><small>${esc(it.c||'')}</small></span><span class="v"><b class="num ${(M.stock[it.id]||0)<=0?'neg':'owe'}">${fq(M.stock[it.id]||0)}</b><small>الحد ${fq(it.min)}</small></span></button>`).join('')}</div>`:'<div class="empty">لا نواقص</div>'}</section></div>
-  <section class="sec"><div class="row sp" style="margin-bottom:10px"><h2>آخر الحركات</h2><a href="#docs" class="btn sm">السجل</a></div>${txList(M.list.slice(0,10))}</section>`};
+  <section class="sec"><div class="row sp" style="margin-bottom:10px"><h2>آخر الحركات</h2><a href="#docs" class="btn sm">السجل</a></div>${txList(M.list.filter(stfSees).slice(0,10))}</section>`};
 
 function jobLi(j){const a=M.ja[j.id]||{iss:0,ret:0};const rem=jobRem(j.id);
   return `<button type="button" class="li" data-act="job" data-id="${esc(j.id)}"><span class="t"><b>${esc(j.n)}</b><small>${esc(pname(j.pid)||'—')} · ${esc(j.kind||'')} · ${fdate(j.d)}${j.st==='closed'?' · منتهٍ':''}</small></span><span class="v"><b class="num">${fmt(a.iss-a.ret)}</b><small class="${rem>0.009?'owe':''}">${rem>0.009?'باقي '+fmt(rem):rem<-0.009?'له '+fmt(-rem):'مسدّد'}</small></span></button>`}
@@ -90,27 +92,27 @@ function jobView(id){const j=M.jobs[id],a=M.ja[id],rem=jobRem(id);const {rows,tx
 
 V.items=()=>{const f=ui.f.items||(ui.f.items={q:'',cat:'',flt:'all',lim:150});ui.live=()=>{$('#il').innerHTML=itemRows()};
   const val=M.itemList.reduce((s,it)=>s+Math.max(0,M.stock[it.id]||0)*costOf(it),0);
-  return `${banner()}<div class="head"><h1>المواد <small class="num">(${M.itemList.length})</small></h1><button type="button" class="btn pri" data-act="itemNew">+ مادة</button><button type="button" class="btn" data-act="itemsMenu">أدوات…</button></div>
+  return `${banner()}<div class="head"><h1>المواد <small class="num">(${M.itemList.length})</small></h1>${isEmp()?'<button type="button" class="btn" data-act="priceList">قائمة أسعار</button>':'<button type="button" class="btn pri" data-act="itemNew">+ مادة</button><button type="button" class="btn" data-act="itemsMenu">أدوات…</button>'}</div>
   <div class="row" style="margin-bottom:8px"><input class="grow" data-in="iq" placeholder="ابحث بالاسم أو الكود" value="${esc(f.q)}" autocomplete="off"><div class="seg">${seg('iflt',[['all','الكل'],['low','ناقص'],['out','نفد']],f.flt)}</div></div>
   <div class="chips" style="margin-bottom:10px">${['',...cats()].map(c=>`<button type="button" class="chip${f.cat===c?' on':''}" data-act="icat" data-v="${esc(c)}">${c?esc(c):'كل التصنيفات'}</button>`).join('')}</div>
-  <p class="mute" style="margin:0 0 8px;font-size:14px" ${isEmp()?'hidden':''}>قيمة المخزون بسعر الكلفة: <b class="num">${fmt(val)}</b> ${esc(cur())}${rate()?` · الدولار = ${fmt(rate())}`:''}</p>
+  ${isEmp()?'':`<p class="mute" style="margin:0 0 8px;font-size:14px">قيمة المخزون بسعر الكلفة: <b class="num">${fmt(val)}</b> ${esc(cur())}${rate()?` · الدولار = ${fmt(rate())}`:''}</p>`}
   <div id="il">${itemRows()}</div>`};
-function itemRows(){const f=ui.f.items,qs=norm(f.q).split(' ').filter(Boolean);
-  if(!M.itemList.length)return `<div class="empty"><p style="margin-top:0">لا مواد بعد.</p><div class="row" style="justify-content:center"><button type="button" class="btn pri" data-act="starter">أضف قائمة مواد كهربائية جاهزة</button><button type="button" class="btn" data-act="scanItems">📷 من صورة فاتورة أو بالصوت</button><button type="button" class="btn" data-act="importItems">لصق من إكسل</button></div></div>`;
+function itemRows(){const f=ui.f.items,qs=norm(f.q).split(' ').filter(Boolean),own=!isEmp();
+  if(!M.itemList.length)return !own?'<div class="empty">لا مواد بعد</div>':`<div class="empty"><p style="margin-top:0">لا مواد بعد.</p><div class="row" style="justify-content:center"><button type="button" class="btn pri" data-act="starter">أضف قائمة مواد كهربائية جاهزة</button><button type="button" class="btn" data-act="scanItems">📷 من صورة فاتورة أو بالصوت</button><button type="button" class="btn" data-act="importItems">لصق من إكسل</button></div></div>`;
   let a=M.itemList.filter(it=>(!f.cat||it.c===f.cat)&&qs.every(w=>M.sx[it.id].includes(w)));
   if(f.flt==='low')a=a.filter(it=>num(it.min)>0&&(M.stock[it.id]||0)<=num(it.min));
   if(f.flt==='out')a=a.filter(it=>(M.stock[it.id]||0)<=0);
   if(!a.length)return '<div class="empty">لا نتائج</div>';const n=a.length;a=a.slice(0,f.lim);
-  return `<div class="scroll"><table class="stack"><thead><tr><th>المادة</th><th class="n">المخزون</th><th class="n">مفرق</th><th class="n hm">جملة</th><th class="n hm">ورشات</th><th class="n hm">الكلفة</th></tr></thead><tbody>${a.map(it=>{const s=M.stock[it.id]||0,low=num(it.min)>0&&s<=num(it.min);
-    return `<tr class="click" data-act="item" data-id="${esc(it.id)}"><td><b>${esc(it.n)}</b>${it.usd?' <span class="tag">$</span>':''}<br><small class="mute">${esc(it.c||'')}${it.k?' · '+esc(it.k):''}${hasU2(it)?` · ${esc(it.u2)} = ${fq(it.f2)} ${esc(it.u||'')}`:''}</small><span class="so">جملة ${fmt(priceOf(it,'w'))} · ورشات ${fmt(priceOf(it,'j'))} · كلفة ${fmt(costOf(it))}</span></td><td class="n ${s<=0?'neg':low?'owe':''}">${fq(s)} <small>${esc(it.u||'')}</small></td><td class="n">${fmt(priceOf(it,'r'))}</td><td class="n hm">${fmt(priceOf(it,'w'))}</td><td class="n hm">${fmt(priceOf(it,'j'))}</td><td class="n hm">${fmt(costOf(it))}</td></tr>`}).join('')}</tbody></table></div>
+  return `<div class="scroll"><table class="stack"><thead><tr><th>المادة</th><th class="n">المخزون</th><th class="n">مفرق</th><th class="n hm">جملة</th><th class="n hm">ورشات</th>${own?'<th class="n hm">الكلفة</th>':''}</tr></thead><tbody>${a.map(it=>{const s=M.stock[it.id]||0,low=num(it.min)>0&&s<=num(it.min);
+    return `<tr class="click" data-act="item" data-id="${esc(it.id)}"><td><b>${esc(it.n)}</b>${it.usd?' <span class="tag">$</span>':''}<br><small class="mute">${esc(it.c||'')}${it.k?' · '+esc(it.k):''}${hasU2(it)?` · ${esc(it.u2)} = ${fq(it.f2)} ${esc(it.u||'')}`:''}</small><span class="so">جملة ${fmt(priceOf(it,'w'))} · ورشات ${fmt(priceOf(it,'j'))}${own?` · كلفة ${fmt(costOf(it))}`:''}</span></td><td class="n ${s<=0?'neg':low?'owe':''}">${fq(s)} <small>${esc(it.u||'')}</small></td><td class="n">${fmt(priceOf(it,'r'))}</td><td class="n hm">${fmt(priceOf(it,'w'))}</td><td class="n hm">${fmt(priceOf(it,'j'))}</td>${own?`<td class="n hm">${fmt(costOf(it))}</td>`:''}</tr>`}).join('')}</tbody></table></div>
   ${n>f.lim?`<div class="row" style="justify-content:center;margin-top:10px"><button type="button" class="btn" data-act="imore">عرض المزيد (${n-f.lim})</button></div>`:''}`}
 
 V.people=()=>{if(ui.party&&M.parties[ui.party])return partyView(ui.party);
   const f=ui.f.people||(ui.f.people={ty:'c',q:''});ui.live=()=>{$('#pl').innerHTML=partyRows()};
   const sum=(ty,sg)=>M.partyList.filter(p=>p.ty===ty).reduce((s,p)=>s+Math.max(0,sg*(M.bal[p.id]||0)),0);
   return `${banner()}<div class="head"><h1>الحسابات</h1><button type="button" class="btn pri" data-act="partyNew">+ حساب</button></div>
-  <div class="kpis" style="margin-bottom:12px"><div class="kpi"><small>على الزبائن</small><b class="num owe">${fmt(sum('c',1))}</b></div><div class="kpi"><small>على الورشات</small><b class="num owe">${fmt(sum('w',1))}</b></div><div class="kpi"><small>علينا للموردين</small><b class="num">${fmt(sum('s',-1))}</b></div></div>
-  <div class="row" style="margin-bottom:12px"><div class="seg">${seg('pty',[['c','الزبائن'],['w','الورشات'],['s','الموردون'],['late',`متأخرة${lateDebts().length?' ('+lateDebts().length+')':''}`]],f.ty)}</div><input class="grow" data-in="pq" placeholder="ابحث بالاسم أو الهاتف" value="${esc(f.q)}" autocomplete="off"></div>
+  <div class="kpis" style="margin-bottom:12px"><div class="kpi"><small>على الزبائن</small><b class="num owe">${fmt(sum('c',1))}</b></div><div class="kpi"><small>على الورشات</small><b class="num owe">${fmt(sum('w',1))}</b></div>${isEmp()?'':`<div class="kpi"><small>علينا للموردين</small><b class="num">${fmt(sum('s',-1))}</b></div>`}</div>
+  <div class="row" style="margin-bottom:12px"><div class="seg">${seg('pty',[['c','الزبائن'],['w','الورشات'],...(isEmp()?[]:[['s','الموردون']]),['late',`متأخرة${lateDebts().length?' ('+lateDebts().length+')':''}`]],f.ty)}</div><input class="grow" data-in="pq" placeholder="ابحث بالاسم أو الهاتف" value="${esc(f.q)}" autocomplete="off"></div>
   <div id="pl">${partyRows()}</div>`};
 function partyRows(){const f=ui.f.people,q=norm(f.q);
   if(f.ty==='late'){const a=lateDebts().filter(x=>!q||norm(M.parties[x.id].n+' '+(M.parties[x.id].ph||'')).includes(q));
@@ -143,11 +145,11 @@ function partyView(id){const p=M.parties[id],b=r2(M.bal[id]||0),jobs=p.ty==='w'?
 
 V.docs=()=>{const f=ui.f.docs||(ui.f.docs={k:'',from:addDays(dstr(),-30),to:dstr(),q:''});ui.live=()=>{$('#dl').innerHTML=docRows()};
   return `${banner()}<div class="head"><h1>الفواتير والسندات</h1></div>
-  <div class="row" style="margin-bottom:10px"><select data-in="dk" style="max-width:230px" aria-label="النوع"><option value="">كل الأنواع</option>${Object.entries(KINDS).map(([k,v])=>`<option value="${k}" ${f.k===k?'selected':''}>${v.t}</option>`).join('')}</select>
+  <div class="row" style="margin-bottom:10px"><select data-in="dk" style="max-width:230px" aria-label="النوع"><option value="">كل الأنواع</option>${Object.entries(KINDS).filter(([k])=>!isEmp()||!STAFF_HIDE.includes(k)).map(([k,v])=>`<option value="${k}" ${f.k===k?'selected':''}>${v.t}</option>`).join('')}</select>
   <input type="date" data-in="dfrom" value="${f.from}" style="max-width:170px" aria-label="من"><input type="date" data-in="dto" value="${f.to}" style="max-width:170px" aria-label="إلى"><input class="grow" data-in="dq" placeholder="رقم أو اسم أو ملاحظة" value="${esc(f.q)}" autocomplete="off"></div>
   <div id="dl">${docRows()}</div>`};
 function docRows(){const f=ui.f.docs,q=norm(f.q),qn=num(f.q),from=f.from||'0',to=f.to||'9';
-  const a=M.all.filter(t=>{const d=t.d.slice(0,10);return (!f.k||t.k===f.k)&&d>=from&&d<=to&&(!q||(qn&&t.no===qn)||norm(pname(t.pid)+' '+jname(t.jid)+' '+(t.note||'')+' '+(t.ec||'')).includes(q))});
+  const a=M.all.filter(t=>{const d=t.d.slice(0,10);return stfSees(t)&&(!f.k||t.k===f.k)&&d>=from&&d<=to&&(!q||(qn&&t.no===qn)||norm(pname(t.pid)+' '+jname(t.jid)+' '+(t.note||'')+' '+(t.ec||'')).includes(q))});
   const sum=a.filter(t=>!t.void).reduce((s,t)=>s+txAmount(t),0);
   return `<p class="mute" style="margin-top:0">${a.length} حركة${f.k?` · المجموع <b class="num">${fmt(sum)}</b>`:''}</p>${txList(a.slice(0,300),'لا حركات في هذه الفترة')}`}
 

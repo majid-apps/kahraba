@@ -3,7 +3,7 @@ const BK={cat:16,ppl:8,jobs:4};
 const FLD={cat:'i',ppl:'p',jobs:'j',days:'t',meta:'s'};
 const COLS=['meta','cat','ppl','jobs','days'];
 const OUTK='kh:out',DEADK='kh:dead',DRAFTK='kh:draft',LOCALK='kh:local';
-const S={mode:'loading',db:null,remote:{},merged:{},out:[],dead:[],busy:false,retry:0,err:'',loaded:new Set(),fresh:new Set(),unsub:{},slow:false};
+const S={mode:'loading',db:null,remote:{},merged:{},out:[],dead:[],busy:false,retry:0,err:'',loaded:new Set(),unsub:{},slow:false};
 const pathOf=(col,key,docId)=>col==='days'?'days/'+docId:col==='meta'?'meta/settings':`${col}/b${h32(String(key))%BK[col]}`;
 function applyOp(docs,op){const d={...(docs[op.path]||{})};d[op.f]={...(d[op.f]||{}),[op.k]:op.v};docs[op.path]=d}
 /* مثل applyOp لعمليات كثيرة: يُنسخ كل مستند وكل حقل مرة واحدة (إقفال السنة والمزامنة يكتبان آلاف السجلات في المستند نفسه) */
@@ -57,11 +57,11 @@ function sub(c){
   try{S.unsub[c]&&S.unsub[c]()}catch(e){}
   S.unsub[c]=S.db.collection(c).onSnapshot(snap=>{
     for(const ch of snap.docChanges()){const p=c+'/'+ch.doc.id;if(ch.type==='removed')delete S.remote[p];else S.remote[p]=ch.doc.data()}
-    const first=S.loaded.size<COLS.length;S.loaded.add(c);if(!snap.metadata.fromCache)S.fresh.add(c);
+    const first=S.loaded.size<COLS.length;S.loaded.add(c);
     rebuild(first&&S.loaded.size===COLS.length);
   },e=>{S.err=(e&&e.code)||'error';syncBadge();if(!e||e.code==='unavailable')setTimeout(()=>sub(c),5000)});
 }
-function syncBadge(){const el=$('#sync');if(!el)return;let c='',t='';
+function syncBadge(){const el=$('#sync');if(!el)return;let c,t;
   if(S.mode==='loading'){c='wait';t='جارٍ التحميل…'}
   else if(S.mode==='view'){c='wait';t='أرشيف للقراءة فقط'}
   else if(S.mode==='local'&&SY.on){const n=SY.out.length;c=SY.err?'err':SY.busy||n?'wait':'ok';t=SY.err?(n?`غير متصل · ${n} بانتظار الإرسال`:'غير متصل'):SY.busy?(SY.prog||'جارٍ المزامنة…'):n?'جارٍ المزامنة…':'متزامن'}
@@ -138,7 +138,7 @@ function calc(){
   for(const id in M.tx){const t=M.tx[id];if(!t||!KINDS[t.k]||typeof t.d!=='string'||!t.d)continue;
     if(Y&&yrSkip(Y,id,t.d))continue;   // في الأرشيف: أثرها في خانة الإقفال
     if((t.no||0)>(max[t.k]||0))max[t.k]=t.no;all.push(t);
-    if(t.void)continue;list.push(t);const K=KINDS[t.k];if(!K)continue;
+    if(t.void)continue;list.push(t);const K=KINDS[t.k];
     if(K.s&&t.L)for(const l of t.L)if(l.i)st[l.i]=(st[l.i]||0)+K.s*bq(l);
     if(t.pid){const e=eff(t);bal[t.pid]=(bal[t.pid]||0)+e.dr-e.cr}
     cash+=cashOf(t);const bk=bankOf(t);if(bk){bank+=bk;bu=true}

@@ -3,7 +3,7 @@
    منه يُشتق رمز دخول للسيرفر (kahraba-auth) ومفتاح AES-GCM للتشفير (kahraba-enc)، فالسيرفر لا يستطيع فك البيانات.
    كل سجل [path, f, k, قيمة مشفّرة, وقت التعديل]؛ الأحدث يفوز، والسحب بما تغيّر بعد آخر رقم rev. */
 const SY_URL='https://dalil-hama.majid.cfd/rest/v1/rpc/',SY_BATCH=400,SYK='sync';
-const SY={on:false,secret:'',auth:'',key:null,since:0,out:[],merge:false,busy:false,again:false,err:'',retry:0,last:0,ok:null,prog:'',tm:0,join:'',badDec:0};
+const SY={on:false,secret:'',auth:'',key:null,since:0,out:[],merge:false,busy:false,again:false,err:'',retry:0,last:0,ok:null,prog:'',tm:0,join:''};
 const syState=()=>SY.on?{v:1,secret:SY.secret,since:SY.since,out:SY.out,last:SY.last,merge:SY.merge}:null;
 const b64u=a=>{let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const ub64u=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');const b=atob(s+'==='.slice((s.length+3)%4)),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
@@ -33,7 +33,6 @@ async function syProbe(force){if(SY.on)return true;if(!syCan())return SY.ok;
 const syId=o=>o[0]+'\n'+o[1]+'\n'+o[2];
 function syAll(t){const a=[];for(const p in S.remote){const d=S.remote[p];if(!d)continue;for(const f in d)for(const k in d[f]||{})a.push([p,f,k,d[f][k],t])}return a}
 function syCompact(a){const m=new Map();for(const o of a){const id=syId(o);m.delete(id);m.set(id,o)}return [...m.values()]}
-const syRecs=()=>{let n=0;for(const p in S.remote){const d=S.remote[p];if(d)for(const f in d)n+=Object.keys(d[f]||{}).length}return n};
 let syKT=0;const syKick=()=>{if(!SY.on)return;clearTimeout(syKT);syKT=setTimeout(sySync,1200)};
 const arN=(n,w)=>n===1?w[0]:n===2?w[1]:n<=10?`${n} ${w[2]}`:`${n} ${w[3]}`;
 const syAgo=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));if(s<60)return 'الآن';const m=Math.round(s/60);if(m<60)return 'قبل '+arN(m,['دقيقة','دقيقتين','دقائق','دقيقة']);
@@ -41,11 +40,11 @@ const syAgo=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));if(s<60)retu
 const syErrTxt=c=>({net:'لا اتصال بالإنترنت',rate:'السيرفر مشغول، تُعاد المحاولة',full:'امتلأت مساحة المحل على السيرفر',missing:'المزامنة غير متاحة على السيرفر',shops:'السيرفر ممتلئ'})[c]||'تعذّر الاتصال بالسيرفر';
 
 async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
-  SY.busy=true;SY.again=false;clearTimeout(SY.tm);syncBadge();let changed=false;
+  SY.busy=true;SY.again=false;clearTimeout(SY.tm);SY.tm=0;syncBadge();let changed=false;
   try{
     if(SY.merge){const keys=new Set();let since=0;
       for(let more=true;more;){const r=await syCall('kh_pull',{p_key:SY.auth,p_since:since});
-        const got=[];for(const x of r.r){keys.add(syId(x));let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}got.push({path:x[0],f:x[1],k:x[2],v})}if(got.length){applyOps(S.remote,got);changed=true}
+        const got=[];for(const x of r.r){keys.add(syId(x));let v;try{v=await syDec(x)}catch(e){continue}got.push({path:x[0],f:x[1],k:x[2],v})}if(got.length){applyOps(S.remote,got);changed=true}
         since=r.rev;more=!!r.more;if(more){SY.prog=`تنزيل البيانات (${fmt(keys.size)} سجل)`;syncBadge()}}
       SY.out=syAll(0).filter(o=>!keys.has(syId(o))).concat(SY.out);SY.since=since;SY.merge=false;saveLocal()}
     const total=SY.out.length;
@@ -56,12 +55,12 @@ async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
       const ops=[];for(const o of b)ops.push([o[0],o[1],o[2],await syEnc(o),o[4]]);
       const r=await syCall('kh_push',{p_key:SY.auth,p_ops:ops});
       if(r.bad&&r.bad.length){const d=r.bad.map(i=>b[i]).filter(Boolean).map(o=>({path:o[0],f:o[1],k:o[2],v:o[3]}));S.dead.push(...d);LS.set(DEADK,S.dead);toast(`${d.length} عملية لم يقبلها السيرفر؛ نسختها في الإعدادات`,'bad')}
-      for(const x of r.lost||[]){try{applyOp(S.remote,{path:x[0],f:x[1],k:x[2],v:await syDec(x)});changed=true}catch(e){SY.badDec++}}
+      for(const x of r.lost||[]){try{applyOp(S.remote,{path:x[0],f:x[1],k:x[2],v:await syDec(x)});changed=true}catch(e){}}
       if(r.prev<=SY.since)SY.since=r.rev;
       SY.out.splice(0,b.length);saveLocal()}
     for(let more=true,got=0;more;){const r=await syCall('kh_pull',{p_key:SY.auth,p_since:SY.since});
       if(r.r.length){const pend=new Set(SY.out.map(syId));
-        const ops=[];for(const x of r.r){if(pend.has(syId(x)))continue;let v;try{v=await syDec(x)}catch(e){SY.badDec++;continue}ops.push({path:x[0],f:x[1],k:x[2],v})}if(ops.length){applyOps(S.remote,ops);changed=true}
+        const ops=[];for(const x of r.r){if(pend.has(syId(x)))continue;let v;try{v=await syDec(x)}catch(e){continue}ops.push({path:x[0],f:x[1],k:x[2],v})}if(ops.length){applyOps(S.remote,ops);changed=true}
         got+=r.r.length;if(r.more){SY.prog=`تنزيل البيانات (${fmt(got)} سجل)`;syncBadge()}}
       SY.since=r.rev;more=!!r.more;saveLocal()}
     SY.err='';SY.retry=0;SY.last=Date.now();saveLocal()}
@@ -76,7 +75,7 @@ async function sySync(){if(!SY.on)return;if(SY.busy){SY.again=true;return}
 async function syOn(secret,how){const d=await syDerive(secret);
   Object.assign(SY,{on:true,secret,auth:d.auth,key:d.key,since:0,err:'',retry:0,last:0,ok:true,out:how==='merge'?[]:syAll(0),merge:how==='merge'});
   await saveLocal();syncBadge();sySync()}
-function syOff(){clearTimeout(SY.tm);clearTimeout(syKT);Object.assign(SY,{on:false,secret:'',auth:'',key:null,since:0,out:[],merge:false,err:'',retry:0,last:0});saveLocal();syncBadge();if(ui.view==='settings')render()}
+function syOff(){clearTimeout(SY.tm);clearTimeout(syKT);Object.assign(SY,{on:false,secret:'',auth:'',key:null,since:0,out:[],merge:false,err:'',retry:0,last:0,tm:0});saveLocal();syncBadge();if(ui.view==='settings')render()}
 async function syLoad(st){if(!st||typeof st.secret!=='string'||!syCan())return;
   try{const d=await syDerive(st.secret);Object.assign(SY,{on:true,ok:true,secret:st.secret,auth:d.auth,key:d.key,since:+st.since||0,out:Array.isArray(st.out)?st.out:[],last:+st.last||0,merge:!!st.merge})}catch(e){return}
   syncBadge();sySync()}

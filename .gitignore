@@ -1,0 +1,7 @@
+# نواتج البناء والاختبار
+/out/
+/pwa/
+/test/harness.html
+/test/srv*/
+/test/*.png
+__pycache__/

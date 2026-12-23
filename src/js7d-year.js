@@ -115,7 +115,7 @@ async function yrClose(){if(S.mode!=='local')return toast(S.mode==='view'?'هذ�
   try{k=await archSave(data,{to,at,n,size:data.length})}catch(e){}
   if(!k&&!(await saveFile(archFile(to).replace(/\.txt$/,'.json'),data)))return toast('لم يُحفظ الأرشيف؛ لم يُقفل شيء','bad');
   if(!putOps(r.ops))return;if(yrCompact())saveLocal();
-  const m=modal('أُقفلت السنة',`<p style="margin-top:0">✅ أُقفلت ${esc(yrName(to))}: نُقلت ${fmt(r.n)} حركة إلى الأرشيف، والأرصدة كما هي.</p>
+  modal('أُقفلت السنة',`<p style="margin-top:0">✅ أُقفلت ${esc(yrName(to))}: نُقلت ${fmt(r.n)} حركة إلى الأرشيف، والأرصدة كما هي.</p>
     ${k?`<p>الأرشيف محفوظ على هذا الجوال. أرسله إلى واتساب أو Drive ليبقى لو ضاع الجوال.</p><div class="row"><button type="button" class="btn pri" data-act="archShare" data-k="${esc(k)}">إرسال الأرشيف</button><button type="button" class="btn" data-act="archOpen" data-k="${esc(k)}">فتح الأرشيف</button></div>`
       :'<p>حُفظ الأرشيف ملفاً في التنزيلات؛ أرسله إلى واتساب أو Drive ليبقى.</p>'}`);
 }

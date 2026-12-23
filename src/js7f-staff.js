@@ -6,7 +6,11 @@
 const STAFFC='kh:staff',WHOK='kh:who';
 const STAFF_VIEWS=['home','sell','jobs','items','people','docs','order','reply','acct'];
 const STAFF_NEW=['sale','sret','issue','wret','quote'];
-const STAFF_DENY=new Set(['voidTx','unvoid','item','quickItem','partyEdit','jobNew','jobEdit','jobClose','editTx','editV','bankSet','backup','backupCopy','backupShare','exportItems','scanItems','syStart','syStop','syDrop','retryDead','copyDead','poLow','lateList','repShare','dayShare','ptShare','ptInbox','shareOrderLink','yrClose','yrUndo']);
+const STAFF_DENY=new Set(['voidTx','unvoid','item','itemNew','itemsMenu','starter','importItems','bulkPrice','quickItem','partyEdit','jobNew','jobEdit','jobClose','editTx','editV','bankSet','backup','backupCopy','backupShare','exportItems','scanItems','syStart','syStop','syDrop','retryDead','copyDead','poLow','lateList','repShare','dayShare','ptShare','ptInbox','shareOrderLink','yrClose','yrUndo']);
+/* ما لا يراه الموظف من الحركات: المشتريات والجرد (بالكلفة) وحركات الصندوق والمصاريف، وكل ما يخص مورداً */
+const STAFF_HIDE=['buy','bret','po','adj','exp','cash'];
+const isSup=id=>!!id&&(M.parties[id]||{}).ty==='s';
+const stfSees=t=>!isEmp()||!(STAFF_HIDE.includes(t.k)||isSup(t.pid));
 const stfAll=()=>{const c=LS.get(STAFFC,null);return c&&typeof c==='object'?c:{}};
 const stfIds=()=>Object.keys(stfAll()).filter(k=>k!=='o'&&stfAll()[k]&&typeof stfAll()[k].n==='string');
 const stfOn=()=>stfIds().length>0;
@@ -14,9 +18,11 @@ const stfName=id=>{const e=stfAll()[id];return e&&e.n?e.n:'موظف سابق'};
 const isEmp=()=>!!S.who;
 /* لجوال هذا المحل: نسخة قائمة الموظفين وتحقق من أن الموظف المسجَّل ما زال صالحاً */
 function staffSync(){if(S.mode!=='local'||LS.get(ROLEK,null)!=='shop')return;
-  const s=M.set.staff&&typeof M.set.staff==='object'?M.set.staff:null,j=s?JSON.stringify(s):'';
-  if(j!==JSON.stringify(LS.get(STAFFC,null)||null)||(!s&&LS.get(STAFFC,null))){if(s)LS.set(STAFFC,s);else LS.del(STAFFC)}
-  if(S.who){const e=s&&s[S.who];if(!e||e.off){S.who='';LS.del(WHOK);if(stfOn()||pinCfg())lockNow()}}
+  const s=M.set.staff&&typeof M.set.staff==='object'?M.set.staff:null,old=stfAll();
+  if(JSON.stringify(s||{})!==JSON.stringify(old)){if(s)LS.set(STAFFC,s);else LS.del(STAFFC)}
+  if(S.who){const e=s&&s[S.who];if(!e||e.off){
+    if(!stfOn()&&!pinCfg()&&old.o&&old.o.s)LS.set(PINK,{s:old.o.s,h:old.o.h,t:0,r:null});   // حُذف آخر موظف: جواله يبقى مقفلاً برمز المالك
+    const lk=lockNow();stfUser('');if(!lk)render()}}
   document.body.classList.toggle('staff',isEmp())}
 const lkNeeded=()=>!!pinCfg()||stfOn();
 /* تحقق من رمز مستخدم: who '' = المالك. المالك بصمة هذا الجوال أو بصمة المزامنة؛ ولا رمز للمالك أصلاً = يُفتح له */
@@ -24,12 +30,15 @@ async function lkVerify(who,v,rec){const c=pinCfg(),st=stfAll();
   if(!who){const oc=c||(st.o&&typeof st.o.s==='string'?st.o:null);if(!oc)return true;
     return rec?!!(c&&c.r&&await pinHash(v,c.r.s)===c.r.h):await pinHash(v,oc.s)===oc.h}
   const e=st[who];return !rec&&!!e&&!e.off&&typeof e.s==='string'&&await pinHash(v,e.s)===e.h}
-function lkLogin(who){S.who=who||'';if(who)LS.set(WHOK,who);else LS.del(WHOK);document.body.classList.toggle('staff',isEmp());ui.job=null;ui.party=null;
+/* مستخدم آخر على الجوال نفسه: تُغلق نوافذ من قبله (المفتوحة قبل القفل، لا رابط طلب فُتح أثناءه) ويُنسى ما كان يتصفحه، ولكلٍّ فاتورته غير المحفوظة (draftK) */
+function stfUser(who){const ch=who!==S.who;S.who=who;if(who)LS.set(WHOK,who);else LS.del(WHOK);document.body.classList.toggle('staff',isEmp());
+  if(ch){$$('#modals .mback').forEach(m=>{if(m.old)m.close()});clearTimeout(dT);ui.f={};ui.back=null;ui.ed=null;loadDraft()}}
+function lkLogin(who){stfUser(who||'');ui.job=null;ui.party=null;
   if(isEmp()&&!STAFF_VIEWS.includes(ui.view)){ui.view='home';history.replaceState(null,'','#home')}}
 /* المالك: بصمته تصل الأجهزة الأخرى مع القائمة (لتبديل المستخدم عليها) */
 function staffOwner(cfg){const st=M.set.staff;if(!st||typeof st!=='object'||!stfIds().length)return;put('meta','staff',{...st,o:{s:cfg.s,h:cfg.h}})}
 function staffGuard(a){if(!isEmp())return true;const k=a.dataset.act;
-  if(STAFF_DENY.has(k)){toast('هذا الإجراء لصاحب المحل','bad');return false}
+  if(STAFF_DENY.has(k)||(k==='tx'&&M.tx[a.dataset.id]&&!stfSees(M.tx[a.dataset.id]))||(k==='party'&&isSup(a.dataset.id))){toast('هذا الإجراء لصاحب المحل','bad');return false}
   if(k==='new'&&a.dataset.k&&!STAFF_NEW.includes(a.dataset.k)){toast('هذا الإجراء لصاحب المحل','bad');return false}
   if(k==='vch'&&a.dataset.k!=='rcpt'){toast('هذا الإجراء لصاحب المحل','bad');return false}
   return true}
@@ -59,5 +68,5 @@ Object.assign(REQ_ACT,{
   stfAdd:()=>{if(!pinCfg())return toast('ضع رمز قفل للبرنامج أولاً (قفل البرنامج): رمزك هو ما يحمي صلاحياتك','bad');stfForm(null)},
   stfPin:a=>stfForm(a.dataset.id),stfLog:a=>stfLog(a.dataset.id),
   stfOff:a=>{const st=M.set.staff||{},e=st[a.dataset.id];if(!e)return;stfSave({...st,[a.dataset.id]:{...e,off:e.off?0:1}})},
-  stfDel:async a=>{const st={...(M.set.staff||{})},e=st[a.dataset.id];if(!e||!(await ask(`حذف الموظف «${e.n}»؟ تبقى حركاته المسجّلة.`,'حذف',true)))return;delete st[a.dataset.id];
+  stfDel:async a=>{const st={...(M.set.staff||{})},e=st[a.dataset.id];if(!e||!(await ask(`حذف الموظف «${e.n}»؟ تبقى حركاته المسجّلة.`,'حذف',true)))return;delete st[a.dataset.id];LS.del(DRAFTK+':'+a.dataset.id);
     if(!Object.keys(st).some(k=>k!=='o'))stfSave(null);else stfSave(st)}});

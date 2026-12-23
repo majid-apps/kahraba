@@ -61,7 +61,7 @@ const ptBanner=()=>{if(LS.get(ROLEK,null)!=='shop'||S.mode!=='local')return '';c
   return n?`<div class="banner">📥 ${n===1?'طلب مواد جديد من ورشة':cntTxt(n,'طلب مواد جديد','طلبا مواد جديدان','طلبات مواد جديدة','طلب مواد جديداً')} وصل مباشرة. <button type="button" class="lnk" data-act="ptInbox">عرض</button></div>`:''};
 function ptInbox(){const L=ptNew();if(!L.length)return toast('لا طلبات جديدة');
   const m=modal('طلبات واصلة من الورشات',`<div class="list">${L.map(x=>`<div class="li"><button type="button" class="t lirow" data-go="${esc(x.r.id)}"><b>${esc(M.parties[x.pid].n)}</b><small>${esc(x.r.j||'طلب مواد')} · ${x.r.L.length} مادة · ${fdate(x.r.d)}</small></button><button type="button" class="btn sm" data-x="${esc(x.r.id)}">حذف</button></div>`).join('')}</div>`);
-  m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const x=ptIn()[b.dataset.go];m.close();if(!x)return;ptMark(x.r.id,'seen');inReq({...x.r,pid:x.pid,pt:1})});
+  m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const x=ptIn()[b.dataset.go];m.close();if(!x)return;ptMark(x.r.id,'seen');inReq({...x.r,pid:x.pid})});
   m.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(!(await ask('حذف هذا الطلب من القائمة؟','حذف',true)))return;await ptMark(b.dataset.x,'done');m.close();render();if(ptNew().length)ptInbox()})}
 /* التسعير المرسل: يصل الورشة في بوابتها أيضاً (موقّعاً) */
 async function ptQuote(t,o){const id=t.rq&&t.rq.id,pid=t.pid,tok=ptTok(pid),k=M.set.olk;if(!id||!tok||!k||!k.sk)return false;

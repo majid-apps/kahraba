@@ -33,7 +33,7 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   <section class="card sec" id="bt" hidden></section>
   <section class="card sec" id="ai" hidden></section>
   <section class="card sec" id="desk" hidden></section>
-  <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة<br>الإصدار ${esc(BUILD)} · <button type="button" class="lnk" data-act="newsAll" style="font-size:13px;padding:0">ما الجديد</button></p>`};
+  <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة<br>الإصدار ${esc(BUILD)} · <button type="button" class="lnk" data-act="newsAll" style="font-size:13px;padding:0">ما الجديد</button> · <a href="${APP_URL}help.html" target="_blank" rel="noopener">دليل الاستعمال</a></p>`};
 function saveSettings(form){const E=form.elements,ops=[],s=M.set;
   const val={name:E.name.value.trim()||DEF.name,phone:E.phone.value.trim(),addr:E.addr.value.trim(),foot:E.foot.value.trim(),tag:E.tag.value.trim(),paper:E.paper.value,cash0:num(E.cash0.value),bank0:num(E.bank0.value),
     cur:E.cur.value.trim()||DEF.cur,rate:num(E.rate.value),round:num(E.round.value),mr:num(E.mr.value),mw:num(E.mw.value),mj:num(E.mj.value),upcost:E.upcost.checked,
@@ -42,7 +42,7 @@ function saveSettings(form){const E=form.elements,ops=[],s=M.set;
   if(!ops.length)return toast('لا تغييرات');putMany(ops);toast('تم حفظ الإعدادات')}
 /* النسخة: كل ما في الدفتر بلا المحذوف وبلا الحركات المؤرشفة، وإقفال السنة (الرأس وخانته) إن وُجد. extra: {arch} للأرشيف */
 function backupData(extra){return JSON.stringify({app:'daftar-kahraba',v:1,at:tstr(),set:M.set,items:Object.values(M.items).filter(Boolean),parties:Object.values(M.parties).filter(Boolean),jobs:Object.values(M.jobs).filter(Boolean),tx:Object.entries(M.tx).filter(([id,t])=>t&&!(M.yr&&typeof t.d==='string'&&yrSkip(M.yr,id,t.d))).map(x=>x[1]),yr:yrBk(),...(extra||{})})}
-async function restore(file){let d,text='';try{text=await file.text();d=JSON.parse(text)}catch(e){return toast('الملف غير صالح','bad')}
+async function restore(file){let d,text;try{text=await file.text();d=JSON.parse(text)}catch(e){return toast('الملف غير صالح','bad')}
   if(!d||d.app!=='daftar-kahraba')return toast('هذا ليس ملف نسخة من البرنامج','bad');
   if(d.arch){if(await ask(`هذا أرشيف ${yrName(d.arch.to)} لا نسخة احتياطية. فتحه للقراءة فقط؟`,'فتح الأرشيف'))archOpenData(d,text);return}
   if(S.mode==='view')return toast('هذا أرشيف للقراءة فقط','bad');
@@ -59,7 +59,7 @@ async function restore(file){let d,text='';try{text=await file.text();d=JSON.par
   putOps(useY?raw.concat(yrImportOps(useY)):raw);toast('تم الاستيراد')}
 function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function itemsCsv(){const h=['الاسم','التصنيف','الوحدة','الكلفة','سعر المفرق','سعر الجملة','سعر الورشات','المخزون','الحد الأدنى','الكود','بالدولار'];
-  return '﻿'+[h,...M.itemList.map(it=>[it.n,it.c,it.u,num(it.cost),num(it.pr),num(it.pw),num(it.pj),r3(M.stock[it.id]||0),num(it.min),it.k||'',it.usd?'نعم':''])].map(r=>r.map(csvCell).join(',')).join('\r\n')}
+  return '\ufeff'+[h,...M.itemList.map(it=>[it.n,it.c,it.u,num(it.cost),num(it.pr),num(it.pw),num(it.pj),r3(M.stock[it.id]||0),num(it.min),it.k||'',it.usd?'نعم':''])].map(r=>r.map(csvCell).join(',')).join('\r\n')}
 function itemsMenu(){modal('أدوات المواد',`<div class="tiles">
   <button type="button" class="tile" data-act="scanItems"><b>📷 من صورة فاتورة أو بالصوت</b><small class="mute">صوّر فاتورة المورد أو قل أسماء المواد وأعدادها وأسعارها</small></button>
   <button type="button" class="tile" data-act="importItems"><b>لصق من إكسل</b><small class="mute">أضف أو حدّث مواد كثيرة دفعة واحدة</small></button>

@@ -1,7 +1,7 @@
 /* ---------- إضافة مواد من صورة فاتورة أو بالصوت ---------- */
 // كل شيء على الجوال نفسه: الصورة بقارئ Tesseract المحلي (vendor/tesseract، يُحمَّل عند أول استعمال ويبقى في الجوال)
 // والصوت بالتعرّف المدمج في المتصفح. النتيجة قائمة تُراجع قبل الحفظ: لا شيء يُضاف دون ضغط زر.
-const SC_BIDI=/[‎‏‪-‮⁦-⁩؜﻿]/g;
+const SC_BIDI=/[\u200e\u200f\u202a-\u202e\u2066-\u2069\u061c\ufeff]/g;
 const scSet=s=>new Set(s.split(' ').map(norm));
 // الأعداد بالكلمات (فصحى وعامية شامية). s: 0 كسر، 1 آحاد وعشرات، 2 مئات، 3 ألف، 4 مليون
 const SC_NW=(()=>{const m={},add=(v,s,ws)=>{for(const w of ws.split(' '))m[norm(w)]={v,s}};
@@ -663,7 +663,7 @@ function scanSheet(){
   $('#sc-bar',m).onclick=e=>{const b=e.target.closest('[data-sc]');if(b&&!b.disabled)scDo(b.dataset.sc)};
   const rows=$('#sc-rows',m),rowOf=el=>{const d=el.closest('.sc-row');return d?[d,SC.rows[+d.dataset.i]]:[]};
   rows.addEventListener('click',e=>{const x=e.target.closest('[data-f="x"]');if(!x)return;const [d,r]=rowOf(x);if(!r)return;r.del=1;d.remove();scBar()});
-  rows.addEventListener('input',e=>{const f=e.target.dataset.f;const [d,r]=rowOf(e.target);if(!r)return;
+  rows.addEventListener('input',e=>{const f=e.target.dataset.f;const [,r]=rowOf(e.target);if(!r)return;
     if(f==='q'||f==='p')r[f]=num(e.target.value);else if(f==='u'||f==='n')r[f]=e.target.value;scBar()});
   rows.addEventListener('change',e=>{const f=e.target.dataset.f;const [d,r]=rowOf(e.target);if(!r)return;
     if(f==='on'){r.on=e.target.checked;d.classList.toggle('off',!r.on)}

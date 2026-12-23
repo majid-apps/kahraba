@@ -101,7 +101,7 @@ function reoRows(win,cover){const S=itemStats(),t0=dstr(),from=addDays(t0,-(win-
   const rows=[];for(const it of M.itemList){const avg=Math.max(0,out[it.id]||0)/span,st=M.stock[it.id]||0,mn=num(it.min);
     if(!(avg>0)&&!(mn>0&&st<=mn))continue;const need=avg*cover+mn-Math.max(0,st);if(need<0.01)continue;
     const big=hasU2(it)&&need>=num(it.f2)/2,f=big?num(it.f2):1,sp=S.sup[it.id],p=sp&&M.parties[sp];
-    rows.push({it,avg,st,need,left:avg>0?Math.max(0,st)/avg:null,q:Math.max(1,Math.ceil(need/f-1e-9)),f,u:big?it.u2:(it.u||''),c:r2(costOf(it)*f),g:p&&!p.del?sp:''})}
+    rows.push({it,avg,st,left:avg>0?Math.max(0,st)/avg:null,q:Math.max(1,Math.ceil(need/f-1e-9)),f,u:big?it.u2:(it.u||''),c:r2(costOf(it)*f),g:p&&!p.del?sp:''})}
   rows.sort((x,y)=>(x.left??1e9)-(y.left??1e9)||String(x.it.n).localeCompare(String(y.it.n),'ar'));
   const G={};for(const r of rows)(G[r.g]||(G[r.g]=[])).push(r);
   const val=g=>g.reduce((s,r)=>s+r.q*r.c,0);const keys=Object.keys(G).sort((a,b)=>(a?0:1)-(b?0:1)||val(G[b])-val(G[a]));

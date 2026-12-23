@@ -143,7 +143,7 @@ function afterData(){syncBadge();
   if(ui.live&&ae&&ae.matches&&ae.matches('#main input,#main select,#main textarea'))ui.live();else render()}
 
 /* ما ينتظر الإرسال والمسودة: لا يُقرأ في الأرشيف المفتوح (لا يُكتب فيه شيء) */
-const loadPend=()=>{S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);const d=LS.get(DRAFTK,null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d};
+const loadPend=()=>{S.out=LS.get(OUTK,[]);S.dead=LS.get(DEADK,[]);loadDraft()};
 async function init(){{const w=LS.get(WHOK,''),e=stfAll()[w];S.who=w&&e&&!e.off?w:'';document.body.classList.toggle('staff',isEmp())}lockNow();S.vk=SS.get(VIEWK)||'';
   if(!S.vk)loadPend();
   calc();addEventListener('hashchange',route);route();

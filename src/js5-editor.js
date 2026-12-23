@@ -23,8 +23,11 @@ function edFromTx(t){const ed=newEd(t.k,{pid:t.pid});
   if(KINDS[t.k].pay&&!KINDS[t.k].job&&num(t.paid)>=num(t.tot)-0.009)ed.paid=null;
   return ed}
 let dT=0;
-function saveDraft(){clearTimeout(dT);if(S.vk)return;dT=setTimeout(()=>{if(ui.ed&&ui.ed.L.length)LS.set(DRAFTK,ui.ed);else LS.del(DRAFTK)},400)}
-function clearDraft(){clearTimeout(dT);if(!S.vk)LS.del(DRAFTK)}
+/* مسودة الفاتورة: لكل موظف مسودته، وللمالك مسودته */
+const draftK=()=>DRAFTK+(S.who?':'+S.who:'');
+function loadDraft(){if(S.vk)return;const d=LS.get(draftK(),null);if(d&&KINDS[d.k]&&Array.isArray(d.L)&&d.L.length)ui.ed=d}
+function saveDraft(){clearTimeout(dT);if(S.vk)return;dT=setTimeout(()=>{if(ui.ed&&ui.ed.L.length)LS.set(draftK(),ui.ed);else LS.del(draftK())},400)}
+function clearDraft(){clearTimeout(dT);if(!S.vk)LS.del(draftK())}
 async function openEd(k,o={}){if(S.vk)return toast('هذا أرشيف للقراءة فقط','bad');
   if(ui.ed&&ui.ed.L.length&&!(await ask(`لديك ${KINDS[ui.ed.k].t} غير محفوظة. تجاهلها وفتح جديدة؟`,'فتح جديدة',true)))return;
   ui.back={view:ui.view==='sell'?((ui.back&&ui.back.view)||'home'):ui.view,job:ui.job,party:ui.party};

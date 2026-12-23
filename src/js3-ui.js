@@ -29,7 +29,7 @@ async function saveFile(name,data){const dl=await CAP.dl;
 
 /* ---------- اختيار الحساب والمشروع ---------- */
 function pickParty(pt,cb,o={}){
-  const types=pt==='s'?['s']:pt==='w'?['w']:pt==='any'?['c','w','s']:['c','w'];
+  const types=pt==='s'?['s']:pt==='w'?['w']:pt==='any'&&!isEmp()?['c','w','s']:['c','w'];
   const m=modal(pt==='s'?'اختر المورد':pt==='w'?'اختر الورشة':'اختر الحساب',`<div class="row"><input id="pp-q" class="grow" placeholder="ابحث بالاسم أو الهاتف" autocomplete="off"><button type="button" class="btn pri" id="pp-new">+ جديد</button></div>${o.none?`<button type="button" class="btn" id="pp-none" style="margin-top:8px;width:100%">${esc(o.none)}</button>`:''}<div class="list" id="pp-l" style="margin-top:10px"></div>`);
   const draw=()=>{const q=norm($('#pp-q',m).value);const a=M.partyList.filter(p=>types.includes(p.ty)&&(!q||norm(p.n+' '+(p.ph||'')).includes(q))).slice(0,100);
     $('#pp-l',m).innerHTML=a.length?a.map(p=>`<button type="button" class="li" data-id="${esc(p.id)}"><span class="t"><b>${esc(p.n)}</b><small>${PT[p.ty]}${p.ph?' · '+esc(p.ph):''}</small></span><span class="v">${balTag(p.id)}</span></button>`).join(''):'<div class="empty">لا يوجد. اضغط «+ جديد».</div>'};
@@ -123,5 +123,6 @@ function editItem(id,preset={},cb){
 function itemMoves(id){const q0=q0Of(id);let bal=q0;const rows=[];
   for(const t of M.list.filter(t=>KINDS[t.k]&&KINDS[t.k].s&&t.L&&t.L.some(l=>l.i===id)).sort(byDate)){
     let q=0;for(const l of t.L)if(l.i===id)q+=KINDS[t.k].s*bq(l);bal+=q;rows.push({t,q,bal})}
-  if(!rows.length)return `<div class="empty">لا حركة بعد${q0?` · ${M.yr&&num(M.yr.dq[id])?'الرصيد عند إقفال السنة':'الكمية الافتتاحية'} ${fq(q0)}`:''}</div>`;
-  return `<div class="scroll"><table><thead><tr><th class="hm">التاريخ</th><th>الحركة</th><th class="n">الكمية</th><th class="n">الرصيد</th></tr></thead><tbody>${rows.slice(-200).reverse().map(r=>`<tr class="click" data-act="tx" data-id="${esc(r.t.id)}"><td class="num hm">${fdate(r.t.d)}</td><td>${esc(KINDS[r.t.k].t)} #${r.t.no}${r.t.pid?' · '+esc(pname(r.t.pid)):''}${r.t.jid?' · '+esc(jname(r.t.jid)):''}<span class="so num">${fdate(r.t.d)}</span></td><td class="n ${r.q<0?'neg':'pos'}">${r.q>0?'+':''}${fq(r.q)}</td><td class="n">${fq(r.bal)}</td></tr>`).join('')}<tr><td class="hm"></td><td>الكمية الافتتاحية</td><td class="n">${fq(it.q0)}</td><td class="n">${fq(it.q0)}</td></tr></tbody></table></div>`}
+  const open=M.yr&&num(M.yr.dq[id])?'الرصيد عند إقفال السنة':'الكمية الافتتاحية';
+  if(!rows.length)return `<div class="empty">لا حركة بعد${q0?` · ${open} ${fq(q0)}`:''}</div>`;
+  return `<div class="scroll"><table><thead><tr><th class="hm">التاريخ</th><th>الحركة</th><th class="n">الكمية</th><th class="n">الرصيد</th></tr></thead><tbody>${rows.slice(-200).reverse().map(r=>`<tr class="click" data-act="tx" data-id="${esc(r.t.id)}"><td class="num hm">${fdate(r.t.d)}</td><td>${esc(KINDS[r.t.k].t)} #${r.t.no}${r.t.pid?' · '+esc(pname(r.t.pid)):''}${r.t.jid?' · '+esc(jname(r.t.jid)):''}<span class="so num">${fdate(r.t.d)}</span></td><td class="n ${r.q<0?'neg':'pos'}">${r.q>0?'+':''}${fq(r.q)}</td><td class="n">${fq(r.bal)}</td></tr>`).join('')}<tr><td class="hm"></td><td>${open}</td><td class="n">${fq(q0)}</td><td class="n">${fq(q0)}</td></tr></tbody></table></div>`}

@@ -19,7 +19,6 @@ function cleanIn(o){if(!o||typeof o!=='object'||o.v!==1||(o.t!=='r'&&o.t!=='q'))
   return o.t==='r'?{...r,ph:s(o.ph),a:s(o.a),lv:['r','w','j'].includes(o.lv)?o.lv:''}:{...r,no:Math.max(0,Math.round(num(o.no))),s:s(o.s),sp:s(o.sp),cur:s(o.cur),disc:num(o.disc),tot:num(o.tot)}}
 const whist=()=>{const h=LS.get(WHISTK,[]);return Array.isArray(h)?h.map(cleanIn).filter(Boolean):[]};
 function catNames(){const s=new Set(M.itemList.map(x=>x.n));if(s.size<20)for(const [,,ns] of STARTER)for(const n of ns.split(';'))s.add(n);return [...s]}
-function unitOfName(n){const it=M.itemList.find(x=>x.n===n);if(it)return it.u||'قطعة';for(const [,u,ns] of STARTER)if(ns.split(';').includes(n))return u;return 'قطعة'}
 
 /* شاشة الورشة: كتابة الطلب */
 V.order=()=>{const d=reqDraft(),h=whist(),sh=ordShop(),L=olList(),f=olF(),units=[...new Set(['قطعة','متر','لفة','علبة','كرتونة',...units_()])];
