@@ -3,7 +3,7 @@ const {chromium}=require('playwright');const {harness}=require('./h.js');const {
 const PG=q=>execSync('runuser -u postgres -- psql -X -q -At -d dh_test',{input:q}).toString().trim();
 (async()=>{const U=harness();PG('truncate kahraba.shops cascade; truncate kahraba.hits;');
 const b=await chromium.launch();const errs=[];const sizes=[];
-async function device(name){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route(/fonts\.g/,r=>r.abort());
+async function device(name){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   await ctx.route('https://dalil-hama.majid.cfd/rest/v1/rpc/*',async r=>{const fn=new URL(r.request().url()).pathname.split('/').pop();
     if(fn==='kh_push')sizes.push(r.request().postData().length);
     const res=await r.fetch({url:'http://127.0.0.1:3901/rpc/'+fn});const body=await res.body();

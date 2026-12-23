@@ -7,7 +7,7 @@ const PG=q=>execSync('runuser -u postgres -- psql -X -q -At -d dh_test',{input:q
 (async()=>{const U=harness();const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act).slice(0,900),JSON.stringify(exp).slice(0,900)])};
 const Y=new Date().getFullYear(),TO=`${Y-1}-12-31`,TO2=`${Y-2}-12-31`;const pushes=[];
-async function device(name,o={}){const ctx=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true,serviceWorkers:'block'});await ctx.route(/fonts\.g/,r=>r.abort());
+async function device(name,o={}){const ctx=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true,serviceWorkers:'block'});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   if(o.sync)await ctx.route('https://dalil-hama.majid.cfd/rest/v1/rpc/*',async r=>{const fn=new URL(r.request().url()).pathname.split('/').pop();
     if(o.off&&o.off())return r.abort('internetdisconnected');
     if(fn==='kh_push')try{pushes.push([name,JSON.parse(r.request().postData()).p_ops.map(x=>x[0]+'|'+x[1])])}catch(e){}

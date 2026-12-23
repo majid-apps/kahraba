@@ -13,7 +13,7 @@ async function ocr(p,file){const t0=Date.now();await p.setInputFiles('#sc-img in
 const EXP1=[['قاطع 1 فاز 16 أمبير',10,25000],['بريزة مزدوجة',20,3500],['كبل 3×2.5',100,4000],['لمبة ليد 9 واط',50,1500],['شاسيه مفرد',30,1000],['مفتاح درج (ذهاب وإياب)',12,4500]];
 const score=(rows,exp)=>exp.map(([n,q,pr])=>rows.some(r=>r[4]===n&&r[1]===q&&r[3]===pr&&r[5])?1:0);
 // أ) نسخة الاختبار مع مواد القائمة الجاهزة
-{const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g/,r=>r.abort());const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
+{const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
  await p.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));await p.goto('http://127.0.0.1:8765/h.html');await p.waitForFunction(()=>window.__T&&__T.S.mode==='local');
  await p.evaluate(()=>{const ops=[];let n=0;const at=Date.now();for(const [c,u,names,u2,f2] of __T.STARTER)for(const nm of names.split(';')){const id='s'+(n++);ops.push(['cat',id,{id,n:nm,c,u,u2:u2||'',f2:f2||0,k:'',usd:false,cost:0,pr:0,pw:0,pj:0,q0:0,min:0,del:false,at}])}__T.putMany(ops,true)});
  await p.evaluate(()=>{location.hash='#items'});await p.waitForTimeout(300);await p.evaluate(()=>__T.scanSheet());await p.waitForTimeout(200);
@@ -27,7 +27,7 @@ const score=(rows,exp)=>exp.map(([n,q,pr])=>rows.some(r=>r[4]===n&&r[1]===q&&r[3
  chk('inv2 (lines with × and =)',r2.rows.filter(x=>x[5]).map(x=>[x[0],x[4],x[1],x[2],x[3]]),[['قاطع 32 أمبير','➕ مادة جديدة · قواطع',4,'قطعة',30000],['شريط 2.5 مم','شريط 2.5 مم',2,'لفة',150000],['سبوت ليد 7 واط','سبوت ليد 7 واط',40,'قطعة',2000]]);
  await ctx.close()}
 // ج) فاتورة بخط اليد (محاكاة بخط الرقعة): لا تُضاف مواد خاطئة، وتبقى الصورة أمامه ليقرأها بصوته
-for(const f of ['hand1.png','hand2.png','hand1-photo.jpg']){const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g/,r=>r.abort());const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
+for(const f of ['hand1.png','hand2.png','hand1-photo.jpg']){const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
  await p.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));await p.goto('http://127.0.0.1:8765/h.html');await p.waitForFunction(()=>window.__T&&__T.S.mode==='local');
  await p.evaluate(()=>{const ops=[];let n=0;const at=Date.now();for(const [c,u,names,u2,f2] of __T.STARTER)for(const nm of names.split(';')){const id='s'+(n++);ops.push(['cat',id,{id,n:nm,c,u,u2:u2||'',f2:f2||0,k:'',usd:false,cost:0,pr:0,pw:0,pj:0,q0:0,min:0,del:false,at}])}__T.putMany(ops,true)});
  await p.evaluate(()=>{location.hash='#items'});await p.waitForTimeout(300);await p.evaluate(()=>__T.scanSheet());await p.waitForTimeout(200);
@@ -43,7 +43,7 @@ for(const f of ['hand1.png','hand2.png','hand1-photo.jpg']){const ctx=await b.ne
    chk('sheet closed, photo url released',await p.evaluate(async u=>{try{await fetch(u[0]);return 'still'}catch(e){return 'released'}},urls),'released')}
  await ctx.close()}
 // مطبوعة: الصورة متاحة لكن مطويّة
-{const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g/,r=>r.abort());const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
+{const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
  await p.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));await p.goto('http://127.0.0.1:8765/h.html');await p.waitForFunction(()=>window.__T&&__T.S.mode==='local');
  await p.evaluate(()=>{location.hash='#items'});await p.waitForTimeout(300);await p.evaluate(()=>__T.scanSheet());await p.waitForTimeout(200);
  const r=await ocr(p,'inv2.png');chk('printed: rows read (empty catalog)',r.rows.filter(x=>x[5]).length,3);

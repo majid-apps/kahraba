@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const {harness}=require('./h.js');
 (async()=>{const U=harness();const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
-async function dev(role,seed){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route(/fonts\.g/,r=>r.abort());
+async function dev(role,seed){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   const p=await ctx.newPage();p.setDefaultTimeout(10000);p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(r=>{if(r&&!localStorage.getItem('kh:role'))localStorage.setItem('kh:role',JSON.stringify(r))},role);
   await p.goto(U);await p.waitForFunction(()=>window.__T&&__T.S.mode==='local');if(seed)await p.evaluate(seed);await p.waitForTimeout(200);return p}

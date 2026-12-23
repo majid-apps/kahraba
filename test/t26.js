@@ -5,7 +5,7 @@ const SAMPLES=[...require('./ai/samples1.js'),...require('./ai/samples2.js'),...
 (async()=>{const U=harness();const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
 const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.grantPermissions(['clipboard-read','clipboard-write']);
-await ctx.route(/fonts\.g/,r=>r.abort());const net=[];await ctx.route(/^https?:/,r=>{net.push(r.request().url());r.abort()});
+await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());const net=[];await ctx.route(/^https?:\/\/(?!127\.0\.0\.1:)/,r=>{net.push(r.request().url());r.abort()});
 const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));await p.goto(U);await p.waitForFunction(()=>window.__T&&__T.S.mode==='local');
 // أ) المحلّل على نماذج من نصوص برامج الذكاء الاصطناعي (بلا مواد في المحل)

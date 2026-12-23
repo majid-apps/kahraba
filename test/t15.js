@@ -1,7 +1,7 @@
 // الديون المتأخرة + آخر سعر للزبون + النسخة الاحتياطية بضغطة واحدة
 const {chromium}=require('playwright');const {harness,D}=require('./h.js');
 (async()=>{const U=harness();const b=await chromium.launch();
-const ctx=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true});await ctx.route(/fonts\.g/,r=>r.abort());
+const ctx=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
 const p=await ctx.newPage();p.setDefaultTimeout(4000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>{localStorage.setItem('kh:role','"shop"')});
 await p.goto(U);await p.waitForTimeout(400);

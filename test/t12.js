@@ -1,7 +1,7 @@
 // سيناريو محاسبي كامل بأرقام محسوبة يدوياً + حالات حدّية
 const {chromium}=require('playwright');const {harness}=require('./h.js');
 (async()=>{const U=harness();const b=await chromium.launch();
-const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g/,r=>r.abort());
+const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
 const p=await ctx.newPage();p.setDefaultTimeout(4000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>{localStorage.setItem('kh:role','"shop"')});
 await p.goto(U);await p.waitForTimeout(400);
@@ -137,7 +137,7 @@ chk('E7 stock A after restore',await p.evaluate(()=>__T.M.stock.A),45);chk('E7 b
 console.log('step E8');
 const bk=await p.evaluate(()=>__T.backupData());
 const p2=await ctx.browser().newContext({viewport:{width:390,height:844}}).then(c=>c.newPage());await p2.addInitScript(()=>{localStorage.setItem('kh:role','"shop"')});
-await p2.route(/fonts\.g/,r=>r.abort());await p2.goto(U);await p2.waitForTimeout(300);
+await p2.route(/fonts\.g|majid\.cfd/,r=>r.abort());await p2.goto(U);await p2.waitForTimeout(300);
 await p2.evaluate(bk=>{__T.restore(new File([bk],"b.json"))},bk);await p2.waitForTimeout(150);await p2.click('#modals [data-ok]');await p2.waitForTimeout(300);
 const snap=()=>{const o=x=>Object.fromEntries(Object.entries(x).sort());return JSON.stringify([__T.M.cash,o(__T.M.stock),o(__T.M.bal),__T.M.all.length,__T.M.set.name])};
 const a1=await p.evaluate(snap),a2=await p2.evaluate(snap);

@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const {harness,D}=require('./h.js');
 (async()=>{const U=harness();const b=await chromium.launch();const out=[];
 for(const [w,h,scheme] of [[360,740,'light'],[360,740,'dark'],[390,844,'light'],[1280,800,'light'],[1280,800,'dark']]){
-  const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:scheme,deviceScaleFactor:1});await ctx.route(/fonts\.g/,r=>r.abort());
+  const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:scheme,deviceScaleFactor:1});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(()=>{localStorage.setItem('kh:role','"shop"')});await p.goto(U);await p.waitForTimeout(300);
   await p.evaluate(()=>{const now=Date.now(),d=__T.dstr(),it=(id,n,c,u,cost,pr,q0,x={})=>['cat',id,{id,n,c,u,k:'',usd:false,cost,pr,pw:pr*.9,pj:pr*.95,q0,min:5,del:false,at:now,...x}];

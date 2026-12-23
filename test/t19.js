@@ -5,7 +5,7 @@ const {chromium}=require('playwright');const {harness}=require('./h.js');
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
 // mode: 'ok' السيرفر مفعّل، 'missing' قبل التفعيل (404)، 'down' لا شبكة
 async function device(name,state,cacheNo){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
-  await ctx.route(/fonts\.g/,r=>r.abort());const calls=[];
+  await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());const calls=[];
   await ctx.route('https://dalil-hama.majid.cfd/rest/v1/rpc/*',async r=>{const fn=new URL(r.request().url()).pathname.split('/').pop();calls.push(fn+':'+state.mode);
     if(state.mode==='down')return r.abort('internetdisconnected');
     if(state.mode==='missing')return r.fulfill({status:404,body:'{"code":"PGRST202","message":"Could not find the function"}',headers:{'content-type':'application/json','access-control-allow-origin':'*'}});

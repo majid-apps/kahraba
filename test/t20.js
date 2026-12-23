@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const {harness}=require('./h.js');
 (async()=>{const U=harness();const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
-const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route(/fonts\.g/,r=>r.abort());
+const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
 const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));
 await p.goto(U);await p.waitForFunction(()=>window.__T&&__T.S.mode==='local');

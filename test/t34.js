@@ -6,7 +6,7 @@ const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
 const APP='https://majid-apps.github.io/kahraba/';
 async function device(name,role,ops,url){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
-  await ctx.route(/fonts\.g/,r=>r.abort());
+  await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   await ctx.route('https://dalil-hama.majid.cfd/rest/v1/rpc/*',async r=>{const fn=new URL(r.request().url()).pathname.split('/').pop();
     const res=await r.fetch({url:'http://127.0.0.1:3901/rpc/'+fn});await r.fulfill({status:res.status(),body:await res.body(),headers:{'content-type':'application/json','access-control-allow-origin':'*'}})});
   const p=await ctx.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errs.push(name+': '+e.message));

@@ -1,7 +1,7 @@
 // أداء: سنة كاملة من البيانات على جوال متوسط (المعالج أبطأ 4 مرات)
 const {chromium}=require('playwright');const {harness}=require('./h.js');
 (async()=>{const U=harness();const b=await chromium.launch();
-const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g/,r=>r.abort());
+const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
 const p=await ctx.newPage();p.setDefaultTimeout(60000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>{localStorage.setItem('kh:role','"shop"')});
 await p.goto(U);await p.waitForTimeout(400);

@@ -35,7 +35,7 @@ const keyOf=q=>q.evaluate(()=>{const d=__T.S.remote[__T.AIP];return [d&&d.s?d.s.
 const rowsOf=p=>p.$$eval('#sc-rows .sc-row',a=>a.map(d=>[d.querySelector('[data-f=n]').value,+d.querySelector('[data-f=q]').value,d.querySelector('[data-f=u]').value,+d.querySelector('[data-f=p]').value||0,
   (d.querySelector('[data-f=m]').selectedOptions[0]||{}).textContent.replace(/^✓ /,''),d.querySelector('[data-f=on]').checked]));
 const waitSt=(p,re)=>p.waitForFunction(re=>{const s=document.querySelector('#sc-st');return s&&new RegExp(re).test(s.textContent)},re.source,{timeout:300000});
-const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g/,r=>r.abort());await ctx.route('https://generativelanguage.googleapis.com/**',gem);
+const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());await ctx.route('https://generativelanguage.googleapis.com/**',gem);
 const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));await p.goto('http://127.0.0.1:8765/h.html');await p.waitForFunction(()=>window.__T&&__T.S.mode==='local');
 await p.evaluate(()=>{const ops=[];let n=0;const at=Date.now();for(const [c,u,names,u2,f2] of __T.STARTER)for(const nm of names.split(';')){const id='s'+(n++);ops.push(['cat',id,{id,n:nm,c,u,u2:u2||'',f2:f2||0,k:'',usd:false,cost:0,pr:0,pw:0,pj:0,q0:0,min:0,del:false,at}])}__T.putMany(ops,true)});
@@ -133,7 +133,7 @@ await p.evaluate(async()=>{__T.aiSet(null);await new Promise(r=>setTimeout(r,400
 chk('model order from a real key list',await p.evaluate(()=>__T.aiOrder(['gemini-2.5-flash-preview-tts','gemini-flash-latest','gemini-flash-lite-latest','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash-image','gemini-3-flash-preview','gemini-3.1-flash-lite-preview','gemini-3.1-flash-lite','gemini-3.1-flash-image-preview','gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-3.5-flash','gemini-3.5-flash-lite','gemini-omni-flash-preview','gemini-omni-1.1-flash','gemini-omni-1.2-flash','gemini-3.6-flash','gemini-3.7-flash','gemini-3.8-flash','gemini-3.1-flash-tts-preview','gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3-pro-preview','gemma-3-27b-it'])),
   ['gemini-flash-latest','gemini-3.8-flash','gemini-3.7-flash','gemini-flash-lite-latest','gemini-3.6-flash','gemini-3.5-flash','gemini-2.5-flash','gemini-3-flash-preview']);
 // جوال جديد لم يفتح البرنامج قبلاً: رابط المفتاح لا يضيع خلف سؤال «من يستعمل هذا الجوال؟»
-{const c2=await b.newContext({viewport:{width:390,height:844}});await c2.route(/fonts\.g/,r=>r.abort());await c2.route('https://generativelanguage.googleapis.com/**',gem);
+{const c2=await b.newContext({viewport:{width:390,height:844}});await c2.route(/fonts\.g|majid\.cfd/,r=>r.abort());await c2.route('https://generativelanguage.googleapis.com/**',gem);
  const p5=await c2.newPage();p5.on('pageerror',e=>errs.push('p5: '+e.message));await p5.goto('http://127.0.0.1:8765/h.html#ai='+encodeURIComponent(KEY));
  await p5.waitForFunction(()=>window.__T&&__T.S.mode==='local');await p5.waitForSelector('#modals [data-ok]');
  chk('fresh phone: key link skips the role question and asks to save',[await p5.evaluate(()=>!!document.querySelector('.role-pick')),/حفظ مفتاح Gemini/.test(await p5.$eval('#modals .modal',e=>e.textContent))],[false,true]);
@@ -141,7 +141,7 @@ chk('model order from a real key list',await p.evaluate(()=>__T.aiOrder(['gemini
  chk('fresh phone: key saved, phone set up as the shop',[(await keyOf(p5))[0],await p5.evaluate(()=>localStorage.getItem('kh:role')),await p5.evaluate(()=>location.hash)],[KEY,'"shop"','#ai']);
  await p5.screenshot({path:D+'test/t23-fresh.png'});await c2.close()}
 // جوال اختير له «ورشة أو زبون» (أو ضُغط ذلك خطأً): رابط المفتاح يجعله جوال المحل ويحفظ المفتاح، فلا حاجة لتصفيره
-{const c3=await b.newContext({viewport:{width:390,height:844}});await c3.route(/fonts\.g/,r=>r.abort());await c3.route('https://generativelanguage.googleapis.com/**',gem);
+{const c3=await b.newContext({viewport:{width:390,height:844}});await c3.route(/fonts\.g|majid\.cfd/,r=>r.abort());await c3.route('https://generativelanguage.googleapis.com/**',gem);
  const p6=await c3.newPage();p6.on('pageerror',e=>errs.push('p6: '+e.message));await p6.addInitScript(()=>{if(!sessionStorage.getItem('r')){sessionStorage.setItem('r','1');localStorage.setItem('kh:role','"buyer"')}});
  await p6.goto('http://127.0.0.1:8765/h.html');await p6.waitForFunction(()=>window.__T&&__T.S.mode==='local');await p6.waitForTimeout(300);
  chk('buyer phone shows the order screen',await p6.evaluate(()=>location.hash),'#order');
@@ -152,7 +152,7 @@ chk('model order from a real key list',await p.evaluate(()=>__T.aiOrder(['gemini
 // و) مفتاح البرنامج المدمج (في الاختبار المفتاح الوهمي DEF مكانه): يقرأ بلا إدخال، ومفتاح المحل يغلبه،
 // والمفتاح الذي أوقفته Google لأنه منشور يُترك يوماً ويُقرأ بالآخر، أو تُفتح خانة مفتاح جديد وفيها السبب
 chk('real page carries the built-in key slot; test copies are blank',[KEYRE.test(fs.readFileSync(D+'pwa/index.html','utf8')),/AI_DEF=\{k:''\}/.test(fs.readFileSync(D+'test/harness.html','utf8')),/AI_DEF=\{k:''\}/.test(fs.readFileSync(SRV+'/index.html','utf8'))],[true,true,true]);
-{const c4=await b.newContext({viewport:{width:390,height:844}});await c4.route(/fonts\.g/,r=>r.abort());await c4.route('https://generativelanguage.googleapis.com/**',gem);
+{const c4=await b.newContext({viewport:{width:390,height:844}});await c4.route(/fonts\.g|majid\.cfd/,r=>r.abort());await c4.route('https://generativelanguage.googleapis.com/**',gem);
  const q=await c4.newPage();q.on('pageerror',e=>errs.push('q: '+e.message));await q.addInitScript(()=>localStorage.setItem('kh:role','"shop"'));
  await q.goto('http://127.0.0.1:8765/h.html');await q.waitForFunction(()=>window.__T&&__T.S.mode==='local');
  await q.evaluate(k=>{__T.AI_DEF.k=k;const ops=[];let n=0;const at=Date.now();for(const [c,u,names,u2,f2] of __T.STARTER)for(const nm of names.split(';')){const id='s'+(n++);ops.push(['cat',id,{id,n:nm,c,u,u2:u2||'',f2:f2||0,k:'',usd:false,cost:0,pr:0,pw:0,pj:0,q0:0,min:0,del:false,at}])}__T.putMany(ops,true)},DEF);

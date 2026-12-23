@@ -6,7 +6,7 @@ const PG=q=>execSync('runuser -u postgres -- psql -X -q -At -d dh_test',{input:q
 const b=await chromium.launch();const R=[];const errs=[];let down=false;const calls=[];const lastPush={};
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
 async function device(name,seed){const ctx=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true,serviceWorkers:'block'});
-  await ctx.route(/fonts\.g/,r=>r.abort());
+  await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   await ctx.route('https://dalil-hama.majid.cfd/rest/v1/rpc/*',async r=>{const fn=new URL(r.request().url()).pathname.split('/').pop();calls.push(name+':'+fn);
     if(down)return r.abort('internetdisconnected');
     const res=await r.fetch({url:'http://127.0.0.1:3901/rpc/'+fn});const body=await res.body();if(fn==='kh_push')try{lastPush[name]=JSON.parse(body)}catch(e){}
@@ -84,7 +84,9 @@ chk('offline: badge shows pending',await B.p.evaluate(()=>document.querySelector
 chk('offline: sale saved locally',await B.p.evaluate(()=>__T.M.bal.C2),21700);
 await B.p.reload();await B.p.waitForFunction(()=>window.__T&&__T.S.mode==='local'&&__T.SY.on);
 chk('offline + reload: pending edit kept',await B.p.evaluate(()=>__T.SY.out.length),1);
-down=false;await settle(B.p);await settle(A.p);
+// بعد فشل ثم نجاح لا يبقى مؤقت إعادة المحاولة: كان بقاؤه يوقف المزامنة الدورية حتى يُعاد فتح البرنامج
+await B.p.evaluate(()=>__T.sySync());await W(B.p,300);chk('offline: a retry is scheduled',await B.p.evaluate(()=>__T.SY.tm!==0),true);
+down=false;await settle(B.p);await settle(A.p);chk('back online: no retry timer left, so the periodic sync runs again',await B.p.evaluate(()=>[__T.SY.tm,__T.SY.retry,__T.SY.err]),[0,0,'']);
 chk('back online: A gets the sale',await A.p.evaluate(()=>__T.M.bal.C2),21700);
 chk('B badge synced again',await B.p.evaluate(()=>document.querySelector('#sync').textContent.trim()),'متزامن');
 // بعد إعادة الفتح لا يُنزَّل كل شيء من جديد

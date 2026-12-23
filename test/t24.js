@@ -12,7 +12,7 @@ async function gem(route){const r=route.request(),u=new URL(r.url()),cors={'Acce
   if(u.pathname.endsWith('/models'))return J(200,{models:[{name:'models/gemini-flash-latest',supportedGenerationMethods:['generateContent']}]});
   return J(200,{candidates:[{content:{role:'model',parts:[{text:'نعم'}]},finishReason:'STOP'}]})}
 async function device(name,init,seed){const ctx=await b.newContext({viewport:{width:390,height:844},acceptDownloads:true,serviceWorkers:'block'});
-  await ctx.route(/fonts\.g/,r=>r.abort());await ctx.route('https://generativelanguage.googleapis.com/**',gem);
+  await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());await ctx.route('https://generativelanguage.googleapis.com/**',gem);
   await ctx.route('https://dalil-hama.majid.cfd/rest/v1/rpc/*',async r=>{const fn=new URL(r.request().url()).pathname.split('/').pop();
     const res=await r.fetch({url:'http://127.0.0.1:3901/rpc/'+fn});await r.fulfill({status:res.status(),body:await res.body(),headers:{'content-type':'application/json','access-control-allow-origin':'*'}})});
   const p=await ctx.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errs.push(name+': '+e.message));

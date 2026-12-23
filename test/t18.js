@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');const {harness,D}=require('./h.js');const {execSync}=require('child_process');
 const PG=q=>execSync('runuser -u postgres -- psql -X -q -At -d dh_test',{input:q}).toString().trim();
 (async()=>{const U=harness();PG('truncate kahraba.shops cascade; truncate kahraba.hits;');const b=await chromium.launch();const errs=[];
-const dev=async scheme=>{const ctx=await b.newContext({viewport:{width:360,height:740},colorScheme:scheme,serviceWorkers:'block'});await ctx.route(/fonts\.g/,r=>r.abort());
+const dev=async scheme=>{const ctx=await b.newContext({viewport:{width:360,height:740},colorScheme:scheme,serviceWorkers:'block'});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   await ctx.route('https://dalil-hama.majid.cfd/rest/v1/rpc/*',async r=>{const fn=new URL(r.request().url()).pathname.split('/').pop();const res=await r.fetch({url:'http://127.0.0.1:3901/rpc/'+fn});
     await r.fulfill({status:res.status(),body:await res.body(),headers:{'content-type':'application/json','access-control-allow-origin':'*'}})});
   const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));await p.addInitScript(()=>{localStorage.setItem('kh:role','"shop"')});await p.goto(U);

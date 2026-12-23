@@ -6,7 +6,7 @@ const srv=http.createServer((q,s)=>{const f=path.join(SRV,decodeURIComponent(new
   s.writeHead(200,{'Content-Type':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.woff2')?'font/woff2':'application/octet-stream'});s.end(fs.readFileSync(f))});await new Promise(r=>srv.listen(8768,r));
 const U='http://127.0.0.1:8768/h.html';const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
-async function dev(o={}){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route(/fonts\.g/,r=>r.abort());
+async function dev(o={}){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   const p=await ctx.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(o=>{localStorage.setItem('kh:role','"shop"');localStorage.setItem('kh:news','99');if(o.cfg)localStorage.setItem('kh:bt',JSON.stringify(o.cfg));
     if(o.none)return;

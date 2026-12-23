@@ -6,7 +6,7 @@ const srv=http.createServer((q,s)=>{const f=path.join(SRV,decodeURIComponent(new
   s.writeHead(200,{'Content-Type':TYPES[path.extname(f)]||'application/octet-stream'});s.end(fs.readFileSync(f))});await new Promise(r=>srv.listen(8767,r));
 const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
-async function dev(o={}){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block',acceptDownloads:true});await ctx.route(/fonts\.g/,r=>r.abort());
+async function dev(o={}){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block',acceptDownloads:true});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
   const p=await ctx.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(share=>{localStorage.setItem('kh:role','"shop"');localStorage.setItem('kh:news','99');
     if(share){navigator.canShare=d=>!!(d&&d.files&&d.files.length);navigator.share=async d=>{window.__shared=d.files.map(f=>({name:f.name,type:f.type,size:f.size}));window.__file=d.files[0]}}

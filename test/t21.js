@@ -2,8 +2,8 @@
 const {chromium}=require('playwright');const {harness,D}=require('./h.js');
 (async()=>{const U=harness();const b=await chromium.launch();const R=[];const errs=[];
 const chk=(name,act,exp)=>{const ok=typeof exp==='number'?Math.abs(act-exp)<0.006:JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
-const ctx=await b.newContext({viewport:{width:360,height:780},deviceScaleFactor:2,serviceWorkers:'block'});await ctx.route(/fonts\.g/,r=>r.abort());
-const p=await ctx.newPage();p.setDefaultTimeout(5000);p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED/.test(m.text()))errs.push('console: '+m.text())});p.on('requestfailed',r=>{if(!/fonts\.g/.test(r.url()))errs.push('failed: '+r.url())});
+const ctx=await b.newContext({viewport:{width:360,height:780},deviceScaleFactor:2,serviceWorkers:'block'});await ctx.route(/fonts\.g|majid\.cfd/,r=>r.abort());
+const p=await ctx.newPage();p.setDefaultTimeout(5000);p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED/.test(m.text()))errs.push('console: '+m.text())});p.on('requestfailed',r=>{if(!/fonts\.g|majid\.cfd/.test(r.url()))errs.push('failed: '+r.url())});
 await p.addInitScript(()=>{localStorage.setItem('kh:role','"shop"');
   // ميكروفون مُحاكى: كل start يقول الجملة التالية من __sr.queue
   window.__sr={log:[],queue:[],langs:[],fail:[]};
