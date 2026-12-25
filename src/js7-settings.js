@@ -12,7 +12,6 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
    <div class="fld"><label>اسم المحل</label><input name="name" value="${v(s.name)}"></div>
    <div class="fld"><label>تحت الاسم في الفاتورة</label><input name="tag" value="${v(s.tag)}" placeholder="مثال: تمديدات · صيانة · أدوات كهربائية"></div>
    <div class="g2"><div class="fld"><label>الهاتف</label><input name="phone" inputmode="tel" value="${v(s.phone)}"></div><div class="fld"><label>العنوان</label><input name="addr" value="${v(s.addr)}"></div></div>
-   <div class="fld"><label>رقم ثانٍ يستقبل الطلبات (واتساب)</label><input name="phone2" inputmode="tel" value="${v(s.phone2||'')}" placeholder="اختياري: رقم الشريك"></div>
    <div class="fld"><label>عبارة أسفل الفاتورة</label><input name="foot" value="${v(s.foot)}"></div>
    <div class="g2"><div class="fld"><label>مقاس الطباعة</label><select name="paper"><option value="80" ${s.paper!=='A4'?'selected':''}>إيصال 80 مم</option><option value="A4" ${s.paper==='A4'?'selected':''}>ورقة A4</option></select></div>
    <div class="fld"><label>رصيد الصندوق الافتتاحي</label><input name="cash0" inputmode="decimal" value="${num(s.cash0)?plain(s.cash0):''}" placeholder="0"></div></div>
@@ -36,7 +35,7 @@ V.settings=()=>{const s=M.set,v=x=>esc(x??'');
   <section class="card sec" id="desk" hidden></section>
   <p class="mute" style="font-size:13px;margin-top:20px">${esc(M.set.name||DEF.name)} · ${M.itemList.length} مادة · ${M.partyList.length} حساب · ${M.jobList.length} مشروع · ${M.all.length} حركة<br>الإصدار ${esc(BUILD)} · <button type="button" class="lnk" data-act="newsAll" style="font-size:13px;padding:0">ما الجديد</button></p>`};
 function saveSettings(form){const E=form.elements,ops=[],s=M.set;
-  const p2=E.phone2.value.trim(),val={...(p2||s.phone2?{phone2:p2}:{}),name:E.name.value.trim()||DEF.name,phone:E.phone.value.trim(),addr:E.addr.value.trim(),foot:E.foot.value.trim(),tag:E.tag.value.trim(),paper:E.paper.value,cash0:num(E.cash0.value),bank0:num(E.bank0.value),
+  const val={name:E.name.value.trim()||DEF.name,phone:E.phone.value.trim(),addr:E.addr.value.trim(),foot:E.foot.value.trim(),tag:E.tag.value.trim(),paper:E.paper.value,cash0:num(E.cash0.value),bank0:num(E.bank0.value),
     cur:E.cur.value.trim()||DEF.cur,rate:num(E.rate.value),round:num(E.round.value),mr:num(E.mr.value),mw:num(E.mw.value),mj:num(E.mj.value),upcost:E.upcost.checked,
     cats:arrOf(E.cats.value),units:arrOf(E.units.value),expc:arrOf(E.expc.value)};
   for(const k in val)if(JSON.stringify(val[k])!==JSON.stringify(s[k]))ops.push(['meta',k,val[k]]);

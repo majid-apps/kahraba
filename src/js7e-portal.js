@@ -79,7 +79,7 @@ async function ptShare(pid){const p=M.parties[pid];if(!p)return;if(!syCan())retu
   let txt='';const wa=$('#pt-wa',m),st=t=>{const e=$('#pt-st',m);if(e)e.textContent=t};
   try{const lv=ptLv(p),k=await olKeysQ(lv);let tok=ptTok(pid);
     if(!tok){tok=b64u(crypto.getRandomValues(new Uint8Array(32)));put('meta','ptk',{...(M.set.ptk&&typeof M.set.ptk==='object'?M.set.ptk:{}),[pid]:tok})}
-    const o={v:1,t:'o',s:M.set.name||DEF.name,sp:shopPhone(),...olSp2(),cur:cur(),k:k[lv],h:await olH(k),lv,pt:tok};
+    const o={v:1,t:'o',s:M.set.name||DEF.name,sp:shopPhone(),cur:cur(),k:k[lv],h:await olH(k),lv,pt:tok};
     const url=APP_URL+'#order='+await packObj(o);
     txt=`رابط حسابك عند *${o.s}*:\n${url}\nترى فيه رصيدك${p.ty==='w'?' ومشاريعك':''} وكشف حسابك، وتطلب المواد فيصلنا طلبك مباشرة ويصلك التسعير فيه.`;
     const ph=waNum(p.ph||'');wa.href=`https://wa.me/${ph||''}?text=`+encodeURIComponent(txt);
