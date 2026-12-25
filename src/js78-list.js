@@ -10,17 +10,20 @@ const olTel=v=>toLat(String(v??'')).slice(0,24).replace(/[^\d+]/g,'');
 function cleanShop(o){if(!o||typeof o!=='object'||o.v!==1||o.t!=='o')return null;const s=(v,n)=>String(v??'').slice(0,n).trim();
   const k=typeof o.k==='string'&&/^[A-Za-z0-9_-]{43}$/.test(o.k)&&typeof o.h==='string'&&/^[A-Za-z0-9_-]{22}$/.test(o.h);
   const pt=k&&typeof o.pt==='string'&&/^[A-Za-z0-9_-]{43}$/.test(o.pt)?o.pt:'';
-  return {v:1,t:'o',s:s(o.s,120),sp:olTel(o.sp),cur:s(o.cur,12),k:k?o.k:'',h:k?o.h:'',lv:OL_LV.includes(o.lv)?o.lv:'j',pt,at:num(o.at)}}
+  return {v:1,t:'o',s:s(o.s,120),sp:olTel(o.sp),sp2:olTel(o.sp2),cur:s(o.cur,12),k:k?o.k:'',h:k?o.h:'',lv:OL_LV.includes(o.lv)?o.lv:'j',pt,at:num(o.at)}}
 /* المحل الذي تطلب منه هذه الورشة: من آخر رابط فتحته، وإلا محل البرنامج؛ وجوال المحل يرى صفحته هو (للتجربة) */
-function ordShop(){if(curRole()==='shop')return {s:M.set.name||DEF.name,sp:shopPhone(),cur:cur(),k:'',h:'',lv:'j',own:1};
+function ordShop(){if(curRole()==='shop')return {s:M.set.name||DEF.name,sp:shopPhone(),sp2:olTel(M.set.phone2),cur:cur(),k:'',h:'',lv:'j',own:1};
   const o=cleanShop(LS.get(SHOPK,null))||{k:'',h:'',lv:'j'};return {...o,s:o.s||DEF.name,sp:o.sp||DEF.phone,cur:o.cur||DEF.cur}}
+
+/* رقم ثانٍ يستقبل الطلبات (الإعدادات): لا يُذكر إن لم يُضبط قط، ويُرسل فارغاً إن مُسح فيزول عند الورشات */
+const olSp2=()=>M.set.phone2===undefined?{}:{sp2:olTel(M.set.phone2)};
 
 /* ---------- المحل: بناء القائمة ورفعها ---------- */
 function olData(lv){const used=new Set();for(const it of M.itemList)if(it.c)used.add(it.c);
   const C=cats().filter(c=>used.has(c)),ci=new Map(C.map((c,i)=>[c,i])),z=lv==='n';
   const I=M.itemList.slice(0,OL_MAX).map(it=>{const r=[String(it.n).slice(0,120),String(it.u||'قطعة').slice(0,20),z?0:r2(priceOf(it,lv)),ci.has(it.c)?ci.get(it.c):-1];
     if(hasU2(it))r.push(String(it.u2).slice(0,20),z?0:r2(priceOf2(it,lv)));return r});
-  return {v:1,t:'l',s:M.set.name||DEF.name,sp:shopPhone(),cur:cur(),lv,C,I}}
+  return {v:1,t:'l',s:M.set.name||DEF.name,sp:shopPhone(),...olSp2(),cur:cur(),lv,C,I}}
 const olH=async o=>b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',ub64u(o.pk)))).slice(0,22);
 /* مفتاح التوقيع ورموز الغرف في إعدادات المحل (تصل بالمزامنة إلى أجهزته الأخرى فتعيد الرفع هي أيضاً) */
 async function olKeys(lv){let o=M.set.olk&&typeof M.set.olk==='object'?M.set.olk:null,ch=false;
@@ -82,7 +85,7 @@ function olShare(){const can=syCan(),lv0=LS.get('kh:ollv','j'),has=!!(M.set.olk&
    ${has?`<details style="margin-top:14px"><summary class="mute">إيقاف القوائم المرسلة</summary><p class="mute" style="font-size:14px">تختفي قائمة المواد من كل الروابط التي أرسلتها (تبقى صفحة الطلب تعمل بلا قائمة)، والروابط الجديدة تحمل قائمة جديدة.</p><button type="button" class="btn dark" id="ol-stop">إيقاف القوائم المرسلة</button></details>`:''}`);
   let txt='',seq=0;const wa=$('#ol-wa',m),st=t=>{const e=$('#ol-st',m);if(e)e.textContent=t};
   const prep=async()=>{const n=++seq,lv=can?$('#ol-lv',m).value:'';if(can)LS.set('kh:ollv',lv);wa.removeAttribute('href');txt='';st('');
-    let o={v:1,t:'o',s:M.set.name||DEF.name,sp:shopPhone(),cur:cur()},ok=false;
+    let o={v:1,t:'o',s:M.set.name||DEF.name,sp:shopPhone(),...olSp2(),cur:cur()},ok=false;
     if(lv){try{const k=await olKeysQ(lv);o={...o,k:k[lv],h:await olH(k),lv};ok=true}catch(e){st('تعذّر تجهيز القائمة على هذا الجوال؛ يُرسل الرابط بلا قائمة.')}}
     const url=APP_URL+'#order='+await packObj(o);if(n!==seq)return;
     txt=`لطلب المواد من *${o.s}* وتسعيرها:\n${url}\n${ok?'اختر ما تحتاجه من قائمة المواد وأرسله':'اكتب المواد التي تحتاجها وأرسلها'}، ويصلك التسعير على واتساب.`;
@@ -110,7 +113,7 @@ function cleanList(o){if(!o||typeof o!=='object'||o.v!==1||o.t!=='l'||!Array.isA
   const C=(Array.isArray(o.C)?o.C:[]).slice(0,300).map(c=>s(c,60)),p=v=>Math.max(0,r2(num(v)));
   const I=o.I.filter(x=>Array.isArray(x)&&s(x[0],120).trim()).slice(0,OL_MAX).map(x=>{const r=[s(x[0],120).trim(),s(x[1],20).trim()||'قطعة',p(x[2]),Number.isInteger(x[3])&&x[3]>=0&&x[3]<C.length?x[3]:-1];
     if(x[4]&&s(x[4],20).trim())r.push(s(x[4],20).trim(),p(x[5]));return r});
-  return {v:1,t:'l',s:s(o.s,120).trim(),sp:olTel(o.sp),cur:s(o.cur,12),lv:OL_LV.includes(o.lv)?o.lv:'j',d:num(o.d),C,I}}
+  return {v:1,t:'l',s:s(o.s,120).trim(),sp:olTel(o.sp),...(o.sp2===undefined?{}:{sp2:olTel(o.sp2)}),cur:s(o.cur,12),lv:OL_LV.includes(o.lv)?o.lv:'j',d:num(o.d),C,I}}
 function olIndex(L){L.sx=L.I.map(x=>norm(x[0]+' '+(x[3]>=0?L.C[x[3]]:'')));L.ix=new Map();L.I.forEach((x,i)=>{const k=norm(x[0]);if(!L.ix.has(k))L.ix.set(k,i)});return L}
 /* القائمة المعروضة: جوال المحل يرى قائمته هو بأسعار الورشات، والورشة آخر قائمة نزلت (تبقى بلا إنترنت) */
 function olList(){const sh=ordShop();
@@ -126,7 +129,7 @@ async function olFetch(force){const sh=ordShop();if(sh.own||!sh.k||!syCan()||OL.
     const x=(r.r||[]).find(x=>x[0]===OL_REC[0]&&x[1]===OL_REC[1]&&x[2]===OL_REC[2]);if(!x)throw {code:'none'};
     const L=cleanList(await olOpen(x[3],d.key,sh.h));if(!L)throw {code:'bad'};
     const e={k:sh.k,at:Date.now(),L};OL.mem=LS.set(OLCK,e)?null:e;OL.ix=null;
-    const o=cleanShop(LS.get(SHOPK,null));if(o&&o.k===sh.k)LS.set(SHOPK,{...o,s:L.s||o.s,sp:L.sp||o.sp,cur:L.cur||o.cur})}   // رقم المحل الجديد يصل مع قائمته الموقّعة
+    const o=cleanShop(LS.get(SHOPK,null));if(o&&o.k===sh.k)LS.set(SHOPK,{...o,s:L.s||o.s,sp:L.sp||o.sp,sp2:L.sp2??o.sp2,cur:L.cur||o.cur})}   // رقم المحل الجديد يصل مع قائمته الموقّعة
   catch(e){OL.err=(e&&e.code)||'bad';if(OL.err==='none'){LS.del(OLCK);OL.mem=null;OL.ix=null}}
   finally{OL.fetching=0}
   olRefresh()}

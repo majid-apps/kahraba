@@ -4,7 +4,7 @@ const PG=q=>execSync('runuser -u postgres -- psql -X -q -At -d dh_test',{input:q
 (async()=>{const U=harness();PG('truncate kahraba.shops cascade; truncate kahraba.hits;');
 const b=await chromium.launch();const R=[];const errs=[];const calls=[];
 const chk=(name,act,exp)=>{const ok=JSON.stringify(act)===JSON.stringify(exp);R.push([ok?'PASS':'FAIL',name,JSON.stringify(act),JSON.stringify(exp)])};
-const APP='https://majid-apps.github.io/kahraba/';
+const APP='https://kahraba.majid.cfd/';
 async function device(name,role,ops,url){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
   await ctx.route(/fonts\.g/,r=>r.abort());
   await ctx.route('https://dalil-hama.majid.cfd/rest/v1/rpc/*',async r=>{const fn=new URL(r.request().url()).pathname.split('/').pop();calls.push(name+':'+fn);

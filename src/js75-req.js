@@ -10,6 +10,11 @@ async function unpackObj(z){const p=z[0];let s=z.slice(1).replace(/-/g,'+').repl
   const out=p==='1'?new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()):b;
   return JSON.parse(new TextDecoder().decode(out))}
 const shopPhone=()=>M.set.phone||DEF.phone;
+/* إرسال رسالة إلى المحل: رقم واحد يُفتح واتساب فوراً، ورقمان بزر لكل رقم (واتساب لا يرسل إلى رقمين معاً) */
+function waShop(sp,sp2,txt){const a=waNum(sp),b=sp2?waNum(sp2):'',url=n=>`https://wa.me/${n}?text=${encodeURIComponent(txt)}`;
+  if(!b||b===a){window.open(url(a),'_blank','noopener');toast('فُتح واتساب: اضغط إرسال');return}
+  const m=modal('إرسال إلى المحل',`<p style="margin-top:0">للمحل رقمان. أرسل إلى الأول ثم ارجع وأرسل إلى الثاني.</p><div class="row">${[[a,sp],[b,sp2]].map(([n,t])=>`<a class="btn pri wa2" href="${esc(url(n))}" target="_blank" rel="noopener">واتساب <span class="num" dir="ltr">${esc(t)}</span></a>`).join('')}</div>`);
+  m.querySelectorAll('.wa2').forEach(e=>e.onclick=()=>{if(!e.dataset.ok){e.dataset.ok=1;e.classList.remove('pri');e.prepend('✓ ')}})}
 const reqDraft=()=>{const d=LS.get(WREQK,null);return d&&Array.isArray(d.L)?d:{w:'',ph:'',j:'',a:'',n:'',L:[]}};
 const saveReq=d=>LS.set(WREQK,d);
 /* كل ما يصل من رابط يُنظَّف: نصوص قصيرة وأرقام فقط، فلا يُنفَّذ كود مدسوس ولا تنكسر الشاشة */
@@ -52,8 +57,8 @@ function rqText(d,link){const sh=ordShop(),L=olList(),t=L&&L.lv!=='n'?d.L.reduce
 function matchItem(n){const k=norm(n);if(!k)return null;let it=M.itemList.find(x=>norm(x.n)===k);if(it)return it;
   const c=M.itemList.filter(x=>norm(x.n).includes(k)||k.includes(norm(x.n)));return c.length===1?c[0]:null}
 const unitOff=(it,u)=>!!u&&u!==(it.u||'')&&!(hasU2(it)&&u===it.u2);
-function inReq(r){const L=(r.L||[]).filter(l=>Array.isArray(l)&&l[0]);
-  const m=modal('طلب مواد من ورشة',`<p><b>${esc(r.w||'ورشة')}</b>${r.ph?` · <span class="num">${esc(r.ph)}</span>`:''}${r.j?`<br>المشروع: ${esc(r.j)}${r.a?' — '+esc(r.a):''}`:''}</p>
+function inReq(r){const L=(r.L||[]).filter(l=>Array.isArray(l)&&l[0]),was=r.id?M.all.find(t=>t.rq&&t.rq.id===r.id&&!t.void&&!t.del):null;
+  const m=modal('طلب مواد من ورشة',`${was?`<div class="banner">سُعّر هذا الطلب من قبل: عرض رقم <b class="num">${num(was.no)}</b>. لا حاجة لتسعيره مرة ثانية.</div>`:''}<p><b>${esc(r.w||'ورشة')}</b>${r.ph?` · <span class="num">${esc(r.ph)}</span>`:''}${r.j?`<br>المشروع: ${esc(r.j)}${r.a?' — '+esc(r.a):''}`:''}</p>
    <div class="list">${L.map(l=>{const it=matchItem(l[0]),bad=it&&unitOff(it,l[2]);return `<div class="li"><span class="t"><b>${esc(l[0])}</b><small>${it?'في المواد: '+esc(it.n):'<span class="owe">غير موجودة في المواد — تُسعَّر يدوياً</span>'}${bad?`<br><span class="owe">طلبها بـ«${esc(l[2])}» والمادة تُباع بـ«${esc(it.u||'قطعة')}»: راجع الكمية</span>`:''}</small></span><span class="v"><b class="num">${fq(l[1])}</b><small>${esc(l[2]||'')}</small></span></div>`}).join('')}</div>
    ${r.n?`<p class="mute">ملاحظة: ${esc(r.n)}</p>`:''}
    <div class="row end" style="margin-top:12px"><button type="button" class="btn pri" id="rq-price">تسعير الطلب</button></div>`);
@@ -108,10 +113,10 @@ const REQ_ACT={
   rqClear:async()=>{if(!(await ask('تفريغ قائمة المواد؟','تفريغ',true)))return;const d=reqDraft();d.L=[];d.n='';saveReq(d);render()},
   rqSend:async()=>{const d=reqDraft();if(!d.w.trim()||!d.ph.trim())return toast('اكتب اسمك ورقمك أولاً','bad');if(!d.L.length)return toast('أضف مادة واحدة على الأقل','bad');
     const sh=ordShop(),o={v:1,t:'r',id:uid(),w:d.w.trim(),ph:d.ph.trim(),j:d.j.trim(),a:d.a.trim(),n:d.n.trim(),d:dstr(),L:d.L,...(sh.lv==='r'?{lv:'r'}:{})};
-    const link=APP_URL+'#in='+await packObj(o);window.open(`https://wa.me/${waNum(sh.sp)}?text=${encodeURIComponent(rqText(o,link))}`,'_blank','noopener');toast('فُتح واتساب: اضغط إرسال')},
+    const link=APP_URL+'#in='+await packObj(o);waShop(sh.sp,sh.sp2,rqText(o,link))},
   rqView:a=>{ui.reply=whist()[+a.dataset.i];go('reply')},
   rqOk:()=>{const o=ui.reply,d=reqDraft();const txt=[`*موافقة على التسعير* — عرض رقم ${o.no}`,o.j?`المشروع: ${o.j}`:'',`الإجمالي: ${fmt(o.tot)} ${o.cur||''}`,`الورشة: ${d.w||o.w||''}`,'الرجاء تجهيز الطلب، وشكراً.'].filter(Boolean).join('\n');
-    window.open(`https://wa.me/${waNum(o.sp||ordShop().sp)}?text=${encodeURIComponent(txt)}`,'_blank','noopener')},
+    const sh=ordShop(),sp=o.sp||sh.sp;waShop(sp,waNum(sp)===waNum(sh.sp)?sh.sp2:'',txt)},
   rqEdit:()=>{const o=ui.reply,d=reqDraft();d.L=o.L.map(l=>[l[0],l[1],l[2]]);if(o.j)d.j=o.j;d.n='تعديل على عرض رقم '+o.no;saveReq(d);go('order')},
   sendQ:a=>sendQuote(M.tx[a.dataset.id]),
   shareOrderLink:()=>olShare()};
