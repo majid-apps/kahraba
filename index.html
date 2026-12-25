@@ -313,7 +313,7 @@ body.staff #nav [data-v=buy],body.staff #nav [data-v=cash],body.staff #nav [data
 <div id="print"></div>
 <script>
 (()=>{'use strict';
-const BUILD="8/12 22:34";
+const BUILD="25/12 15:45";
 /* ---------- أدوات عامة ---------- */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -1320,7 +1320,7 @@ function priceList(){const m=modal('قائمة أسعار',`<div class="g2"><div
     share('قائمة أسعار','قائمة-أسعار',o.join('\n'),`${shopHead()}<div class="c"><b>قائمة أسعار ${LV[lv]}${c?' — '+esc(c):''}</b></div><table><thead><tr><th>المادة</th><th class="n">السعر</th></tr></thead><tbody>${a.map(it=>`<tr><td>${esc(it.n)}</td><td class="n">${fmt(priceOf(it,lv))} ${esc(it.u?'/ '+it.u:'')}</td></tr>`).join('')}</tbody></table>`)}}
 
 /* ---------- طلب مواد من ورشة ← تسعير المحل ← رد للورشة (عبر روابط واتساب) ---------- */
-const APP_URL='https://majid-apps.github.io/kahraba/';
+const APP_URL='https://kahraba.majid.cfd/';
 const WREQK='kh:wreq',WHISTK='kh:whist';
 async function packObj(o){const raw=new TextEncoder().encode(JSON.stringify(o));let b=raw,p='0';
   if(typeof CompressionStream==='function'){try{b=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());p='1'}catch(e){b=raw;p='0'}}

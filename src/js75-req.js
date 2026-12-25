@@ -1,5 +1,5 @@
 /* ---------- طلب مواد من ورشة ← تسعير المحل ← رد للورشة (عبر روابط واتساب) ---------- */
-const APP_URL='https://majid-apps.github.io/kahraba/';
+const APP_URL='https://kahraba.majid.cfd/';
 const WREQK='kh:wreq',WHISTK='kh:whist';
 async function packObj(o){const raw=new TextEncoder().encode(JSON.stringify(o));let b=raw,p='0';
   if(typeof CompressionStream==='function'){try{b=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());p='1'}catch(e){b=raw;p='0'}}
