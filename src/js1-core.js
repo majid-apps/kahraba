@@ -31,7 +31,9 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
   del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const short=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toFixed(a>=1e7?0:1)+'م':a>=1e3?Math.round(v/1e3)+'أ':String(Math.round(v))};
-const waNum=ph=>{let d=toLat(ph).replace(/\D/g,'');if(!d)return '';if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('0'))d='963'+d.slice(1);else if(d.length===9&&d[0]==='9')d='963'+d;return d};
+// رسائل الواتساب الموجهة إلى رقم المحل القديم تذهب إلى رقمه الثاني (طلب 26/12)، ولو كان القديم محفوظاً في رابط أو جهاز
+const WA_MOVED={'963966650956':'963933096032'};
+const waNum=ph=>{let d=toLat(ph).replace(/\D/g,'');if(!d)return '';if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('0'))d='963'+d.slice(1);else if(d.length===9&&d[0]==='9')d='963'+d;return WA_MOVED[d]||d};
 
 /* ---------- الثوابت ---------- */
 const KINDS={
